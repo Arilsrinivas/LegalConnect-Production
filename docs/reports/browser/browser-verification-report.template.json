@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "report_version": "1.0.0",
+  "task_id": "TASK-000",
+  "feature": "example-feature",
+  "app_name": "Generic Web Application",
+  "target_url": "http://localhost:3000",
+  "timestamp": "2026-10-04T12:00:00Z",
+  "status": "PASSED",
+  "browser_engine": "Chrome (Antigravity Browser Subagent)",
+  "summary": {
+    "total_flows": 1,
+    "passed_flows": 1,
+    "failed_flows": 0,
+    "total_screenshots": 3,
+    "console_errors_count": 0,
+    "console_warnings_count": 0
+  },
+  "tested_viewports": [
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 800,
+      "status": "PASSED"
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "height": 1024,
+      "status": "PASSED"
+    },
+    {
+      "name": "mobile",
+      "width": 375,
+      "height": 667,
+      "status": "PASSED"
+    }
+  ],
+  "flows": [
+    {
+      "flow_id": "FLOW-001",
+      "name": "Primary User Journey",
+      "status": "PASSED",
+      "steps": [
+        {
+          "step_number": 1,
+          "action": "Navigate to application root URL",
+          "target": "http://localhost:3000",
+          "expected": "Page renders with complete UI components and zero runtime errors",
+          "actual": "Page rendered successfully; DOM ready in 420ms",
+          "screenshot": "docs/reports/browser/evidence/flow001-step01-desktop.png",
+          "status": "PASSED"
+        },
+        {
+          "step_number": 2,
+          "action": "Interact with primary call-to-action",
+          "target": "[data-testid='primary-action']",
+          "expected": "Interactive state updates dynamically without page reload",
+          "actual": "State transition completed; updated view confirmed",
+          "screenshot": "docs/reports/browser/evidence/flow001-step02-desktop.png",
+          "status": "PASSED"
+        },
+        {
+          "step_number": 3,
+          "action": "Resize viewport to mobile and verify responsive layout",
+          "target": "375x667 viewport",
+          "expected": "Responsive layout adapts without horizontal overflow or clipped content",
+          "actual": "Layout adapted smoothly; mobile navigation element responsive",
+          "screenshot": "docs/reports/browser/evidence/flow001-step03-mobile.png",
+          "status": "PASSED"
+        }
+      ],
+      "screenshots": [
+        "docs/reports/browser/evidence/flow001-step01-desktop.png",
+        "docs/reports/browser/evidence/flow001-step02-desktop.png",
+        "docs/reports/browser/evidence/flow001-step03-mobile.png"
+      ],
+      "console_errors": []
+    }
+  ],
+  "console_log_summary": {
+    "errors": [],
+    "warnings": []
+  },
+  "evidence_dir": "docs/reports/browser/evidence/"
+}
