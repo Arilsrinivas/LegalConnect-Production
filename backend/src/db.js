@@ -147,6 +147,54 @@ async function seedInitialData(db) {
       ('2018 INSC 965', '(2019) 4 SCC 197', 'Bir Singh v. Mukesh Kumar', 'Supreme Court of India', 2, '2019-02-06', false, 'Presumption under Section 139 of the Negotiable Instruments Act arises once execution of cheque is admitted.');
     `);
   }
+
+  // Seed Official Source Registry if empty
+  const sources = await db.query('SELECT COUNT(*) as count FROM source_registry;');
+  if (parseInt(sources.rows[0].count, 10) === 0) {
+    await db.query(`
+      INSERT INTO source_registry (source_code, source_name, official_domain, base_url, jurisdiction, authority_level, is_approved, sync_schedule) VALUES
+      ('IN-INDIACODE', 'India Code Legislative Repository', 'indiacode.nic.in', 'https://www.indiacode.nic.in', 'Union of India', 'STATUTORY_PRIMARY', true, 'DAILY'),
+      ('IN-EGAZETTE', 'The Gazette of India Publications', 'egazette.gov.in', 'https://egazette.gov.in', 'Union of India', 'STATUTORY_DELEGATED', true, 'HOURLY'),
+      ('IN-SC-ESCR', 'Supreme Court of India & e-SCR Digital Reports', 'main.sci.gov.in', 'https://main.sci.gov.in', 'All India', 'APEX_JUDICIARY', true, 'DAILY'),
+      ('IN-ECOURTS', 'eCourts District & Taluka Judiciary Services', 'services.ecourts.gov.in', 'https://services.ecourts.gov.in', 'All India', 'DISTRICT_COURT', true, 'REALTIME'),
+      ('IN-KA-HC', 'High Court of Karnataka Principal Bench & Benches', 'karnatakahi.courtnic.in', 'https://karnatakahi.courtnic.in', 'State of Karnataka', 'HIGH_COURT', true, 'DAILY');
+    `);
+  }
+
+  // Seed Authoritative Documents if empty
+  const authDocs = await db.query('SELECT COUNT(*) as count FROM authoritative_documents;');
+  if (parseInt(authDocs.rows[0].count, 10) === 0) {
+    const scSource = await db.query("SELECT id FROM source_registry WHERE source_code = 'IN-SC-ESCR'");
+    const icSource = await db.query("SELECT id FROM source_registry WHERE source_code = 'IN-INDIACODE'");
+
+    if (scSource.rows.length > 0 && icSource.rows.length > 0) {
+      const scId = scSource.rows[0].id;
+      const icId = icSource.rows[0].id;
+
+      await db.query(`
+        INSERT INTO authoritative_documents 
+        (source_id, document_identifier, title, document_type, jurisdiction, version, publication_date, effective_date, source_url, content_sha256, currency_status, provenance_metadata) VALUES
+        ($1, 'IN-ACT-1881-26', 'Negotiable Instruments Act, 1881', 'CENTRAL_ACT', 'Union of India', '2015.1', '1881-12-09', '1882-03-01', 'https://www.indiacode.nic.in/handle/123456789/2189', 'a3f5b2c8901234567890abcdef1234567890abcdef1234567890abcdef123456', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "amendmentsIncorporated": ["Act 26 of 2015", "Act 20 of 2018"]}'::jsonb),
+        ($1, 'IN-ACT-2023-47', 'Bharatiya Sakshya Adhiniyam, 2023', 'CENTRAL_ACT', 'Union of India', '1.0', '2023-12-25', '2024-07-01', 'https://www.indiacode.nic.in/handle/123456789/20054', 'b7d2e4f61234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "repealsStatute": "Indian Evidence Act, 1872"}'::jsonb),
+        ($1, 'IN-ACT-1963-36', 'Limitation Act, 1963', 'CENTRAL_ACT', 'Union of India', '1.0', '1963-10-05', '1964-01-01', 'https://www.indiacode.nic.in/handle/123456789/1564', 'c9e1f3a51234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "schedule": "Articles 1 to 137"}'::jsonb),
+        ($2, '2020 INSC 452', 'Arjun Panditrao Khotkar v. Kailash Kushanrao Gorantyal', 'SUPREME_COURT_JUDGMENT', 'All India', '1.0', '2020-07-14', '2020-07-14', 'https://judgments.ecourts.gov.in/pdfsearch/?p=pdf_cache/2020/INSC/452.pdf', 'd4b8e2a11234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"benchStrength": 3, "ratio": "Certificate under Section 65B(4) is condition precedent"}'::jsonb),
+        ($2, '2014 INSC 582', 'Dashrath Rupsingh Rathod v. State of Maharashtra', 'SUPREME_COURT_JUDGMENT', 'All India', '1.0', '2014-08-01', '2014-08-01', 'https://judgments.ecourts.gov.in/pdfsearch/?p=pdf_cache/2014/INSC/582.pdf', 'e5c9f3b21234567890abcdef1234567890abcdef1234567890abcdef12345678', 'SUPERSEDED', '{"benchStrength": 3, "supersededBy": "Negotiable Instruments (Amendment) Act 2015"}'::jsonb);
+      `, [icId, scId]);
+    }
+  }
+
+  // Seed Authority Relationships if empty
+  const rels = await db.query('SELECT COUNT(*) as count FROM authority_relationships;');
+  if (parseInt(rels.rows[0].count, 10) === 0) {
+    const niAct = await db.query("SELECT id FROM authoritative_documents WHERE document_identifier = 'IN-ACT-1881-26'");
+    const dashrath = await db.query("SELECT id FROM authoritative_documents WHERE document_identifier = '2014 INSC 582'");
+    if (niAct.rows.length > 0 && dashrath.rows.length > 0) {
+      await db.query(`
+        INSERT INTO authority_relationships (source_doc_id, target_doc_id, relationship_type, effective_date, authoritative_citation, ratio_notes)
+        VALUES ($1, $2, 'SUPERSEDES', '2015-06-15', 'Negotiable Instruments (Amendment) Act 2015 Section 142(2)', 'Territorial jurisdiction returned to drawee bank branch where payee maintains account, superseding Dashrath Rathod rule.');
+      `, [niAct.rows[0].id, dashrath.rows[0].id]);
+    }
+  }
 }
 
 module.exports = {

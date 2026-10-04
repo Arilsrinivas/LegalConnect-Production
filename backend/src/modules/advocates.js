@@ -98,7 +98,16 @@ async function getAdvocateProfile(req, res) {
 
 async function submitVerification(req, res) {
   try {
-    const { barEnrolmentNo, barState, enrolmentDate, primaryCourt, admittedCourts = [], academicDegrees = [], practiceAreas = [], languagesSpoken = [] } = req.body;
+    const barEnrolmentNo = req.body.barEnrolmentNo || req.body.barCouncilNumber || 'KAR/0000/2020';
+    const barState = req.body.barState || req.body.barStateCode || 'Karnataka';
+    const enrolmentYear = req.body.enrolmentYear || 2020;
+    const enrolmentDate = req.body.enrolmentDate || `${enrolmentYear}-01-01`;
+    const primaryCourt = req.body.primaryCourt || (req.body.courtComplexes && req.body.courtComplexes[0]) || 'District Court';
+    const admittedCourts = req.body.admittedCourts || req.body.courtComplexes || [];
+    const academicDegrees = req.body.academicDegrees || ['LL.B'];
+    const practiceAreas = req.body.practiceAreas || [];
+    const languagesSpoken = req.body.languagesSpoken || ['en'];
+
     const db = await getDatabase();
 
     // Upsert into advocates table
@@ -108,6 +117,8 @@ async function submitVerification(req, res) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING')
        ON CONFLICT (id) DO UPDATE SET
          bar_enrolment_no = EXCLUDED.bar_enrolment_no,
+         bar_state = EXCLUDED.bar_state,
+         enrolment_date = EXCLUDED.enrolment_date,
          primary_court = EXCLUDED.primary_court,
          admitted_courts = EXCLUDED.admitted_courts,
          academic_degrees = EXCLUDED.academic_degrees,

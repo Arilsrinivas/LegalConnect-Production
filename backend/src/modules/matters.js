@@ -333,11 +333,39 @@ async function postMessage(req, res) {
   }
 }
 
+async function assignAdvocateToMatter(req, res) {
+  try {
+    const { id } = req.params;
+    const { advocateUserId } = req.body;
+    if (!advocateUserId) {
+      return res.status(400).json({ code: 'MISSING_ADVOCATE_ID', message: 'advocateUserId is required' });
+    }
+    const db = await getDatabase();
+
+    await db.query(
+      `UPDATE matters SET assigned_advocate_id = $1, status = 'ADVOCATE_MATCHED', updated_at = CURRENT_TIMESTAMP WHERE id = $2;`,
+      [advocateUserId, id]
+    );
+
+    await db.query(
+      `INSERT INTO matter_participants (matter_id, user_id, participant_role)
+       VALUES ($1, $2, 'REPRESENTING_ADVOCATE')
+       ON CONFLICT (matter_id, user_id) DO NOTHING;`,
+      [id, advocateUserId]
+    );
+
+    return res.status(200).json({ message: 'Advocate successfully assigned to matter', advocateUserId });
+  } catch (err) {
+    return res.status(500).json({ code: 'ASSIGN_ADVOCATE_FAILED', message: err.message });
+  }
+}
+
 module.exports = {
   listUserMatters,
   createMatter,
   getMatterDetail,
   transitionMatterStatus,
+  assignAdvocateToMatter,
   getMatterTimeline,
   listMessages,
   postMessage

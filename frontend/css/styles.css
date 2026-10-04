@@ -729,6 +729,84 @@ body[lang="hi"] { font-family: var(--font-hindi); }
   color: var(--color-navy);
 }
 
+/* Phase 2: Progress Bars & Readiness */
+.progress-bar-container {
+  width: 100%;
+  height: 12px;
+  background-color: #E2E8F0;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #059669, #10B981);
+  transition: width 0.4s ease;
+  border-radius: 6px;
+}
+
+/* Phase 2: Task List */
+.task-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background-color: #F8FAFC;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.task-item.completed {
+  background-color: #F1F5F9;
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+.task-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-emerald);
+  cursor: pointer;
+}
+
+/* Phase 2: Action Roadmap Cards */
+.action-card {
+  border-left: 4px solid var(--color-judicial);
+  background: #F8FAFC;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.action-card.high-priority {
+  border-left-color: var(--color-amber);
+}
+
+/* Phase 2: Matrix & Table Utilities */
+.matrix-badge-satisfied {
+  color: #065F46;
+  background-color: #D1FAE5;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.matrix-badge-gap {
+  color: #991B1B;
+  background-color: #FEE2E2;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 11px;
+}
+
 /* Toast Notifications */
 .toast-container {
   position: fixed;

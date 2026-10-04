@@ -168,6 +168,188 @@
         </div>
       </div>
 
+      <!-- Case Readiness & Evidence Matrix Card -->
+      <div class="card" id="caseReadinessCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Case Readiness Engine & Evidence Matrix</h2>
+            <div class="card-subtitle">
+              Dynamic admissibility scoring, evidentiary gap detection, and statutory fact-evidence linkage.
+            </div>
+          </div>
+          <span class="badge badge-emerald" id="readinessScoreBadge">85% Evidentiary Readiness</span>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #1E293B; margin-bottom: 4px;">
+            <span>Case Readiness Score</span>
+            <span id="readinessScoreText">85%</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="readinessProgressBar" style="width: 85%;"></div>
+          </div>
+        </div>
+
+        <div class="grid-2col" style="margin-bottom: 16px;">
+          <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 14px;">
+            <div style="font-size: 12px; font-weight: 700; color: #166534; margin-bottom: 6px;">EVIDENTIARY STRENGTHS</div>
+            <ul style="font-size: 13px; color: #15803D; margin-left: 18px; line-height: 1.6;" id="readinessStrengthsList">
+              <li>Primary dishonour memo authenticated with bank return code</li>
+              <li>Statutory demand notice issued within 30-day window</li>
+            </ul>
+          </div>
+          <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 14px;">
+            <div style="font-size: 12px; font-weight: 700; color: #991B1B; margin-bottom: 6px;">MISSING EVIDENTIARY GAPS</div>
+            <ul style="font-size: 13px; color: #B91C1C; margin-left: 18px; line-height: 1.6;" id="readinessGapsList">
+              <li>Postal consignment tracking delivery certificate required</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
+          Statutory Evidence Matrix
+        </h3>
+        <table class="vault-doc-table">
+          <thead>
+            <tr>
+              <th>Legal Claim / Ingredient</th>
+              <th>Material Fact</th>
+              <th>Primary Evidence</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="evidenceMatrixBody">
+            <tr>
+              <td><strong>NI Act Sec 138 (Cheque Issuance)</strong></td>
+              <td>Cheque No. 492019 for ₹3,50,000 issued for debt repayment</td>
+              <td>Original Cheque Leaf</td>
+              <td><span class="matrix-badge-satisfied">Satisfied</span></td>
+            </tr>
+            <tr>
+              <td><strong>NI Act Sec 138 (Dishonour Memo)</strong></td>
+              <td>Returned unpaid due to Insufficient Funds on 12-Feb-2026</td>
+              <td>Axis Bank Return Memo</td>
+              <td><span class="matrix-badge-satisfied">Satisfied</span></td>
+            </tr>
+            <tr>
+              <td><strong>NI Act Sec 138 (Demand Notice)</strong></td>
+              <td>Speed post notice dispatched within 30 days</td>
+              <td>Speed Post Receipt</td>
+              <td><span class="matrix-badge-satisfied">Satisfied</span></td>
+            </tr>
+            <tr>
+              <td><strong>NI Act Sec 138 (Service of Notice)</strong></td>
+              <td>Notice served on respondent drawer</td>
+              <td>India Post Tracking Report</td>
+              <td><span class="matrix-badge-gap">Pending Delivery Proof</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Procedural Roadmap, Tasks, Limitation Radar & Instructions Card -->
+      <div class="card" id="roadmapTasksCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Procedural Roadmap & Limitation Radar</h2>
+            <div class="card-subtitle">
+              Prioritized procedural action steps, statutory limitation countdowns, and formal lawyer instructions.
+            </div>
+          </div>
+          <span class="badge badge-amber" id="limitationBadge">21 Days Remaining</span>
+        </div>
+
+        <!-- Limitation Radar Banner -->
+        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+          <div style="font-weight: 700; color: #1E40AF; font-size: 13px; margin-bottom: 4px;">
+            Statutory Limitation Tracker: Section 142(1)(b) Negotiable Instruments Act, 1881
+          </div>
+          <div style="font-size: 13px; color: #2563EB;">
+            Statutory complaint filing deadline: <strong>30 days</strong> from expiration of 15-day notice period.
+            <strong>Current countdown: 21 days remaining</strong> before limitation expiry.
+          </div>
+        </div>
+
+        <div class="grid-2col" style="margin-bottom: 16px;">
+          <!-- Next Actions -->
+          <div>
+            <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
+              Prioritized Next Actions
+            </h3>
+            <div id="nextActionsContainer">
+              <div class="action-card high-priority">
+                <div>
+                  <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Procure India Post Delivery Tracking Certificate</div>
+                  <div style="font-size: 12px; color: #64748B;">Establish date of service to fix limitation period start date</div>
+                </div>
+                <span class="badge badge-amber">Urgent</span>
+              </div>
+              <div class="action-card">
+                <div>
+                  <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Prepare Section 142 Criminal Complaint Draft</div>
+                  <div style="font-size: 12px; color: #64748B;">Draft complaint for filing before JMFC Court Bengaluru</div>
+                </div>
+                <span class="badge badge-navy">Procedural</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Procedural Tasks -->
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <h3 style="font-size: 14px; font-weight: 700; color: #0B192C;">
+                Procedural Tasks
+              </h3>
+              <button class="btn btn-secondary btn-sm" onclick="window.app.promptAddTask()">+ Add Task</button>
+            </div>
+            <div id="taskListContainer">
+              <div class="task-item">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <input type="checkbox" class="task-checkbox" checked onchange="window.app.toggleTask('t1', this)">
+                  <span>Gather original cheque and bank memo</span>
+                </div>
+                <span class="badge badge-emerald">Done</span>
+              </div>
+              <div class="task-item">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('t2', this)">
+                  <span>Download India Post consignment tracking pod</span>
+                </div>
+                <span class="badge badge-amber">Pending</span>
+              </div>
+              <div class="task-item">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('t3', this)">
+                  <span>Review complaint draft with assigned advocate</span>
+                </div>
+                <span class="badge badge-navy">Scheduled</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lawyer Instructions & Signing -->
+        <div style="border-top: 1px solid #E2E8F0; padding-top: 14px;">
+          <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 8px;">
+            Lawyer Instructions & Affirmations
+          </h3>
+          <div class="action-card" id="instructionItem-1">
+            <div>
+              <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Instruction: Formal Verification of Complaint Affidavit</div>
+              <div style="font-size: 12px; color: #64748B;">From Adv. Rajeshwari Hegde: "Please affirm the stated factual dates of cheque deposit and speed post notice issuance."</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="signInstructionBtn" onclick="window.app.openSignInstructionModal('ins-101')">
+              Sign & Affirm Instruction
+            </button>
+          </div>
+          <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+            <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.closeMatter()">
+              Close Matter Workspace
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Cryptographic Evidence Vault -->
       <div class="card">
         <div class="card-header">
@@ -287,6 +469,72 @@
             Notice: This analysis is an evidence-grounded structural brief and does not constitute formal legal advice. State Bar Council advocate review is mandatory.
           </div>
         </div>
+
+        <!-- Advocate Formal Dossier Review & Adoption -->
+        <div class="card" id="advocateReviewCard" style="margin-top: 16px; border: 1px solid #CBD5E1;">
+          <div class="card-header">
+            <div>
+              <h3 style="font-size: 15px; font-weight: 700; color: #0B192C;">
+                Advocate Formal Adoption & Professional Review
+              </h3>
+              <div class="card-subtitle">
+                Under Bar Council standards, AI analysis is advisory. The advocate retains sole professional responsibility and must formally review and adopt the brief.
+              </div>
+            </div>
+            <span class="badge badge-navy" id="advocateReviewStatusBadge">Review Pending</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="advocateReviewNotes">Advocate Supervisory Notes / Amendments</label>
+            <textarea class="form-textarea" id="advocateReviewNotes" style="min-height: 70px;" placeholder="Add factual amendments, legal strategy annotations, or procedural observations..."></textarea>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-emerald" id="approveDossierBtn" onclick="window.app.submitDossierReview('APPROVED')">
+              ✓ Adopt & Approve Dossier
+            </button>
+            <button class="btn btn-primary" id="modifyDossierBtn" onclick="window.app.submitDossierReview('MODIFIED')">
+              ✎ Approve with Modifications
+            </button>
+            <button class="btn btn-secondary" style="color: #DC2626;" id="rejectDossierBtn" onclick="window.app.submitDossierReview('REJECTED')">
+              ✕ Reject Dossier
+            </button>
+          </div>
+        </div>
+
+        <!-- Evidence Requests Management -->
+        <div class="card" id="evidenceRequestsCard" style="margin-top: 16px; border: 1px solid #CBD5E1;">
+          <div class="card-header">
+            <div>
+              <h3 style="font-size: 15px; font-weight: 700; color: #0B192C;">
+                Client Evidence Requests
+              </h3>
+              <div class="card-subtitle">
+                Issue targeted evidentiary requests to the litigant for missing case records.
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="window.app.openCreateEvidenceRequestModal()">+ Request Document</button>
+          </div>
+
+          <table class="vault-doc-table">
+            <thead>
+              <tr>
+                <th>Document Requested</th>
+                <th>Statutory Rationale</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="evidenceRequestsBody">
+              <tr>
+                <td><strong>Postal Consignment Tracking Certificate</strong></td>
+                <td>Prove notice delivery date for Section 142 NI Act limitation</td>
+                <td><span class="badge badge-amber">Pending Client Upload</span></td>
+                <td><button class="btn btn-secondary btn-sm" onclick="window.app.remindClientEvidence()">Send Reminder</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -338,6 +586,199 @@
           <span class="badge badge-emerald" data-i18n="audit_chain_verified">
             Cryptographic Audit Ledger: 100% SHA-256 Chain Verified
           </span>
+        </div>
+
+        <!-- Platform Metrics -->
+        <div class="grid-3col" style="margin-bottom: 20px;">
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px;">
+            <div style="font-size: 11px; font-weight: 700; color: #64748B;">REGISTERED USERS & LITIGANTS</div>
+            <div style="font-size: 24px; font-weight: 800; color: #0B192C; margin: 4px 0;" id="adminStatUsers">60</div>
+            <div style="font-size: 12px; color: #059669;">100% DPDP Consented</div>
+          </div>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px;">
+            <div style="font-size: 11px; font-weight: 700; color: #64748B;">ACTIVE MATTER WORKSPACES</div>
+            <div style="font-size: 24px; font-weight: 800; color: #0B192C; margin: 4px 0;" id="adminStatMatters">22</div>
+            <div style="font-size: 12px; color: #2563EB;">CaseGraph Grounded</div>
+          </div>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px;">
+            <div style="font-size: 11px; font-weight: 700; color: #64748B;">VERIFIED ADVOCATES (KSBC)</div>
+            <div style="font-size: 24px; font-weight: 800; color: #0B192C; margin: 4px 0;" id="adminStatAdvocates">7</div>
+            <div style="font-size: 12px; color: #059669;">BCI Rule 36 Strict</div>
+          </div>
+        </div>
+
+        <!-- Authoritative Source Registry & Currency Engine -->
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div>
+              <h3 style="font-size: 14px; font-weight: 700; color: #0B192C;">
+                Authoritative Legal Source Registry
+              </h3>
+              <div style="font-size: 12px; color: #64748B;">
+                Strict Anti-Scrape Firewall: Approved government domains only (India Code, e-SCR, High Courts, Official Gazette).
+              </div>
+            </div>
+            <span class="badge badge-emerald">5 Official Sources Active</span>
+          </div>
+
+          <table class="vault-doc-table" style="margin-bottom: 14px;">
+            <thead>
+              <tr>
+                <th>Source Code</th>
+                <th>Repository Name</th>
+                <th>Official Domain</th>
+                <th>Authority Level</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>IN-INDIACODE</code></td>
+                <td>India Code Legislative Repository</td>
+                <td><code>indiacode.nic.in</code></td>
+                <td>Primary Statute</td>
+                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-INDIACODE')">Sync</button></td>
+              </tr>
+              <tr>
+                <td><code>IN-SC-ESCR</code></td>
+                <td>Supreme Court e-SCR Reports</td>
+                <td><code>main.sci.gov.in</code></td>
+                <td>Apex Judicial Precedent</td>
+                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-SC-ESCR')">Sync</button></td>
+              </tr>
+              <tr>
+                <td><code>IN-KAR-HC</code></td>
+                <td>High Court of Karnataka Judgments</td>
+                <td><code>karnatakahi.courtnic.in</code></td>
+                <td>State High Court Precedent</td>
+                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-KAR-HC')">Sync</button></td>
+              </tr>
+              <tr>
+                <td><code>IN-ECOURTS</code></td>
+                <td>eCourts Case Status & CNR Services</td>
+                <td><code>services.ecourts.gov.in</code></td>
+                <td>Subordinate Judiciary</td>
+                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-ECOURTS')">Sync</button></td>
+              </tr>
+              <tr>
+                <td><code>IN-EGAZETTE</code></td>
+                <td>Official Gazette of India</td>
+                <td><code>egazette.gov.in</code></td>
+                <td>Enactment & Commencement</td>
+                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-EGAZETTE')">Sync</button></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Currency Checker -->
+          <div style="border-top: 1px solid #CBD5E1; padding-top: 12px;">
+            <div style="font-weight: 700; font-size: 13px; color: #0B192C; margin-bottom: 6px;">
+              Statutory Currency & Supersession Inspector
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" class="form-input" id="currencyCheckInput" placeholder="Enter Citation or Section (e.g., ACT_NI_1881_SEC_138, 2024 INSC 9999, IPC_SEC_420)" value="ACT_NI_1881_SEC_138">
+              <button class="btn btn-primary btn-sm" onclick="window.app.checkStatutoryCurrency()">Audit Currency</button>
+            </div>
+            <div id="currencyCheckResult" style="margin-top: 8px; font-size: 12px; display: none;"></div>
+          </div>
+        </div>
+
+        <!-- Advocate KSBC Verification Console -->
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div>
+              <h3 style="font-size: 14px; font-weight: 700; color: #0B192C;">
+                Advocate KSBC Verification Console
+              </h3>
+              <div style="font-size: 12px; color: #64748B;">
+                Verify state bar enrolment certificates under Bar Council of India guidelines.
+              </div>
+            </div>
+            <span class="badge badge-navy">Rule 36 Compliance Gate</span>
+          </div>
+
+          <table class="vault-doc-table">
+            <thead>
+              <tr>
+                <th>Advocate Name</th>
+                <th>Bar Enrolment No</th>
+                <th>Enrolment State</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="advocateVerificationBody">
+              <tr>
+                <td><strong>Adv. Rajeshwari Hegde</strong></td>
+                <td>KAR/1420/2012</td>
+                <td>Karnataka</td>
+                <td><span class="badge badge-emerald">VERIFIED</span></td>
+                <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
+              </tr>
+              <tr>
+                <td><strong>Adv. Venkatesh Prasad</strong></td>
+                <td>KAR/0984/2015</td>
+                <td>Karnataka</td>
+                <td><span class="badge badge-emerald">VERIFIED</span></td>
+                <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
+              </tr>
+              <tr id="pendingAdvRow">
+                <td><strong>Adv. Suresh Kumar</strong></td>
+                <td>KAR/3104/2021</td>
+                <td>Karnataka</td>
+                <td><span class="badge badge-amber" id="pendingAdvStatus">PENDING_REVIEW</span></td>
+                <td>
+                  <button class="btn btn-emerald btn-sm" onclick="window.app.verifyAdvocate('adv-pending-1', 'VERIFIED')">Approve</button>
+                  <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.verifyAdvocate('adv-pending-1', 'REJECTED')">Reject</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- DPDP 2023 Privacy Rights & DPO Redressal -->
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div>
+              <h3 style="font-size: 14px; font-weight: 700; color: #0B192C;">
+                DPDP 2023 Data Principal Rights & DPO Console
+              </h3>
+              <div style="font-size: 12px; color: #64748B;">
+                Exercise of Data Principal rights (Access, Correction, Erasure) & Grievance Redressal.
+              </div>
+            </div>
+            <span class="badge badge-emerald">DPDP Ready</span>
+          </div>
+
+          <table class="vault-doc-table">
+            <thead>
+              <tr>
+                <th>Request ID</th>
+                <th>Request Type</th>
+                <th>Data Principal</th>
+                <th>Status</th>
+                <th>DPO Action</th>
+              </tr>
+            </thead>
+            <tbody id="privacyRequestsBody">
+              <tr>
+                <td><code>REQ-DPDP-101</code></td>
+                <td>RIGHT_TO_DATA_PORTABILITY</td>
+                <td>litigant@legalconnect.in</td>
+                <td><span class="badge badge-emerald">FULFILLED</span></td>
+                <td><span style="font-size: 12px; color: #059669;">Export Dispatched</span></td>
+              </tr>
+              <tr id="pendingPrivacyRow">
+                <td><code>REQ-DPDP-102</code></td>
+                <td>RIGHT_TO_CORRECTION</td>
+                <td>seeker.kannada@legalconnect.in</td>
+                <td><span class="badge badge-amber" id="pendingPrivacyStatus">PENDING_DPO_REVIEW</span></td>
+                <td>
+                  <button class="btn btn-primary btn-sm" onclick="window.app.resolvePrivacyReq('REQ-DPDP-102')">Fulfill Request</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
@@ -511,6 +952,59 @@
         <button class="btn btn-secondary" onclick="window.app.closeBookingModal()">Cancel</button>
         <button class="btn btn-primary" onclick="window.app.confirmBooking()">
           Proceed to Tech Fee Checkout (₹116.82)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sign Lawyer Instruction Modal -->
+  <div class="modal-overlay" id="instructionSignModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Sign & Affirm Advocate Instruction</h3>
+        <button class="modal-close" onclick="window.app.closeSignInstructionModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 14px; margin-bottom: 14px;">
+          <div style="font-weight: 700; font-size: 13px; color: #0B192C;">Instruction Content:</div>
+          <div style="font-size: 13px; color: #334155; margin-top: 4px;" id="signInstructionContent">
+            "Please affirm the stated factual dates of cheque deposit and speed post notice issuance."
+          </div>
+        </div>
+        <p style="font-size: 13px; color: #475569;">
+          By affirming, you verify the factual accuracy of this case timeline under Section 63 of Bharatiya Sakshya Adhiniyam, 2023.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="window.app.closeSignInstructionModal()">Cancel</button>
+        <button class="btn btn-emerald" onclick="window.app.confirmSignInstruction()">
+          ✓ Digitally Affirm & Sign
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Evidence Request Modal -->
+  <div class="modal-overlay" id="createEvidenceRequestModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Request Missing Evidence Document</h3>
+        <button class="modal-close" onclick="window.app.closeCreateEvidenceRequestModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="evidenceDocTypeInput">Document Title / Type</label>
+          <input type="text" class="form-input" id="evidenceDocTypeInput" placeholder="e.g. Bank Account Statement / India Post Delivery POD">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="evidenceRationaleInput">Statutory Rationale</label>
+          <textarea class="form-textarea" id="evidenceRationaleInput" style="min-height: 70px;" placeholder="Explain why this document is required to substantiate the statutory ingredients..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="window.app.closeCreateEvidenceRequestModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="window.app.submitCreateEvidenceRequest()">
+          Issue Evidence Request
         </button>
       </div>
     </div>

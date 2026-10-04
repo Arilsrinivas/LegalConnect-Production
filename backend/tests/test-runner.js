@@ -276,6 +276,328 @@ async function runTests() {
     assert.ok(res.body.upiQrString.includes('am=116.82'));
   });
 
+  // ================================================================
+  // Suite 5: Authoritative Knowledge Engine & Source Registry
+  // ================================================================
+  await testAsync('GET /authoritative/sources returns approved official registries', async () => {
+    const res = await makeRequest('GET', '/authoritative/sources');
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.body));
+    const codes = res.body.map(s => s.sourceCode);
+    assert.ok(codes.includes('IN-INDIACODE'));
+    assert.ok(codes.includes('IN-SC-ESCR'));
+  });
+
+  await testAsync('GET /authoritative/documents returns official statutory enactments', async () => {
+    const res = await makeRequest('GET', '/authoritative/documents');
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.body));
+    assert.ok(res.body.length > 0);
+    assert.ok(res.body[0].contentSha256);
+  });
+
+  const docsRes = await makeRequest('GET', '/authoritative/documents');
+  const sampleDocId = docsRes.body[0].id;
+
+  await testAsync('GET /authoritative/documents/:id/provenance returns cryptographic chain', async () => {
+    const res = await makeRequest('GET', `/authoritative/documents/${sampleDocId}/provenance`);
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.body.document);
+    assert.strictEqual(res.body.document.id, sampleDocId);
+    assert.ok(res.body.provenanceVerification.sha256Valid);
+  });
+
+  await testAsync('POST /authoritative/currency-check verifies in-force vs repealed status', async () => {
+    const res = await makeRequest('POST', '/authoritative/currency-check', { identifier: 'ACT_NI_1881_SEC_138' });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.isFound, true);
+    assert.strictEqual(res.body.currencyStatus, 'IN_FORCE');
+    assert.strictEqual(res.body.isOutdated, false);
+  });
+
+  // ================================================================
+  // Suite 6: CaseGraph Full Operating Layer
+  // ================================================================
+  await testAsync('GET /matters/:id/readiness computes case readiness percentage & gap analysis', async () => {
+    const res = await makeRequest('GET', `/matters/${matterId}/readiness`, null, user1Token);
+    assert.strictEqual(res.status, 200);
+    assert.ok(typeof res.body.readinessScore === 'number');
+    assert.ok(Array.isArray(res.body.missingEvidenceGaps));
+    assert.ok(Array.isArray(res.body.strengths));
+  });
+
+  await testAsync('GET /matters/:id/evidence-matrix returns fact-evidence-claim linkage', async () => {
+    const res = await makeRequest('GET', `/matters/${matterId}/evidence-matrix`, null, user1Token);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.matterId, matterId);
+    assert.ok(Array.isArray(res.body.matrix));
+  });
+
+  await testAsync('GET /matters/:id/next-actions returns prioritized procedural roadmap', async () => {
+    const res = await makeRequest('GET', `/matters/${matterId}/next-actions`, null, user1Token);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.matterId, matterId);
+    assert.ok(Array.isArray(res.body.actions));
+  });
+
+  let taskId;
+  await testAsync('POST /matters/:id/tasks and PATCH status updates procedural task', async () => {
+    const createRes = await makeRequest('POST', `/matters/${matterId}/tasks`, {
+      title: 'Obtain Bank Memo and Return Slip',
+      priority: 'HIGH',
+      dueDays: 5
+    }, user1Token);
+    assert.strictEqual(createRes.status, 201);
+    assert.ok(createRes.body.id);
+    taskId = createRes.body.id;
+
+    const listRes = await makeRequest('GET', `/matters/${matterId}/tasks`, null, user1Token);
+    assert.strictEqual(listRes.status, 200);
+    assert.ok(listRes.body.some(t => t.id === taskId));
+
+    const patchRes = await makeRequest('PATCH', `/matters/${matterId}/tasks/${taskId}`, {
+      status: 'COMPLETED'
+    }, user1Token);
+    assert.strictEqual(patchRes.status, 200);
+    assert.strictEqual(patchRes.body.status, 'COMPLETED');
+  });
+
+  let deadlineId;
+  await testAsync('POST /matters/:id/deadlines tracks statutory limitation countdown', async () => {
+    const createRes = await makeRequest('POST', `/matters/${matterId}/deadlines`, {
+      title: 'Statutory Demand Notice Period (15 Days)',
+      statutoryBasis: 'Section 138(c) Negotiable Instruments Act 1881',
+      deadlineDate: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
+      reminderDaysBefore: 3
+    }, user1Token);
+    assert.strictEqual(createRes.status, 201);
+    assert.ok(createRes.body.id);
+    deadlineId = createRes.body.id;
+
+    const listRes = await makeRequest('GET', `/matters/${matterId}/deadlines`, null, user1Token);
+    assert.strictEqual(listRes.status, 200);
+    assert.ok(listRes.body.some(d => d.id === deadlineId));
+  });
+
+  // Register Advocate and Admin for privileged tests
+  let advocateToken, advocateUserId, advocateProfileId;
+  const advEmail = `advocate_${Date.now()}@example.com`;
+  const advReg = await makeRequest('POST', '/auth/register', {
+    fullName: 'Adv. S. K. Rao',
+    email: advEmail,
+    phoneNumber: '9845011111',
+    password: 'AdvocatePass2026!',
+    role: 'ADVOCATE'
+  });
+  assert.strictEqual(advReg.status, 201);
+  advocateToken = advReg.body.token;
+  advocateUserId = advReg.body.user.id;
+
+  // Submit KSBC verification for advocate
+  const uniqueEnrolment = `KAR/${Math.floor(1000 + Math.random() * 8999)}/${Date.now().toString().slice(-4)}`;
+  const advVerify = await makeRequest('POST', '/advocates/verify', {
+    barCouncilNumber: uniqueEnrolment,
+    barStateCode: 'KA',
+    enrolmentYear: 2012,
+    practiceAreas: ['CIVIL', 'COMMERCIAL', 'BANKING'],
+    courtComplexes: ['Bengaluru City Civil Court', 'Karnataka High Court'],
+    languagesSpoken: ['en', 'kn', 'hi']
+  }, advocateToken);
+  assert.strictEqual(advVerify.status, 200);
+  advocateProfileId = advVerify.body.advocate.id;
+
+  let adminToken;
+  const adminEmail = `admin_${Date.now()}@example.com`;
+  const adminReg = await makeRequest('POST', '/auth/register', {
+    fullName: 'Chief Compliance Officer',
+    email: adminEmail,
+    phoneNumber: '9845022222',
+    password: 'AdminSuperPass2026!',
+    role: 'SYSTEM_ADMIN'
+  });
+  assert.strictEqual(adminReg.status, 201);
+  adminToken = adminReg.body.token;
+
+  // Admin verifies advocate
+  await testAsync('Admin sets advocate verification status to VERIFIED', async () => {
+    const res = await makeRequest('PATCH', `/admin/advocates/${advocateProfileId}/status`, {
+      status: 'VERIFIED',
+      remarks: 'KSBC digital register cross-verified'
+    }, adminToken);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.advocate.verification_status, 'VERIFIED');
+  });
+
+  // Litigant assigns verified advocate to matter
+  await testAsync('POST /matters/:id/advocate assigns verified advocate to matter workspace', async () => {
+    const res = await makeRequest('POST', `/matters/${matterId}/advocate`, {
+      advocateUserId
+    }, user1Token);
+    assert.strictEqual(res.status, 200);
+  });
+
+  // Lawyer Instructions & Litigant Signing
+  let instructionId;
+  await testAsync('POST /matters/:id/instructions and litigant signing', async () => {
+    const createRes = await makeRequest('POST', `/matters/${matterId}/instructions`, {
+      advocateUserId,
+      scopeOfRepresentation: 'Pre-litigation statutory notice drafting and representation before City Civil Court',
+      specificInstructions: 'Issue Section 138 notice demanding ₹1,50,000 within statutory 15 days.'
+    }, user1Token);
+    assert.strictEqual(createRes.status, 201);
+    assert.ok(createRes.body.id);
+    instructionId = createRes.body.id;
+
+    const signRes = await makeRequest('POST', `/matters/${matterId}/instructions/${instructionId}/sign`, {}, user1Token);
+    assert.strictEqual(signRes.status, 200);
+    assert.strictEqual(signRes.body.instruction.status, 'ACKNOWLEDGED');
+  });
+
+  // Case Solver Advocate Formal Review
+  await testAsync('POST /matters/:id/solver/dossier/review records advocate formal adoption', async () => {
+    const res = await makeRequest('POST', `/matters/${matterId}/solver/dossier/review`, {
+      dossierId: `DOSSIER_${matterId}`,
+      reviewStatus: 'APPROVED_WITH_MODIFICATIONS',
+      advocateNotes: 'Verified against original cheque counterfoil. Proceed with Section 138 statutory demand notice.'
+    }, advocateToken);
+    assert.strictEqual(res.status, 201);
+    assert.ok(res.body.review.id);
+
+    const listRes = await makeRequest('GET', `/matters/${matterId}/solver/reviews`, null, user1Token);
+    assert.strictEqual(listRes.status, 200);
+    assert.ok(listRes.body.length > 0);
+    assert.strictEqual(listRes.body[0].reviewStatus, 'APPROVED_WITH_MODIFICATIONS');
+  });
+
+  // Evidence Requests & Fulfillment
+  let evidenceRequestId;
+  await testAsync('POST /matters/:id/evidence-requests and fulfillment workflow', async () => {
+    const createRes = await makeRequest('POST', `/matters/${matterId}/evidence-requests`, {
+      requestedFromUserId: user1Id,
+      itemTitle: 'Original Cheque Counterfoil & Bank Return Memo',
+      reasonAndStatutoryNeed: 'Mandatory ingredient under Section 138(b) of Negotiable Instruments Act, 1881',
+      mandatoryByDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
+    }, advocateToken);
+    assert.strictEqual(createRes.status, 201);
+    assert.ok(createRes.body.id);
+    evidenceRequestId = createRes.body.id;
+
+    const listRes = await makeRequest('GET', `/matters/${matterId}/evidence-requests`, null, user1Token);
+    assert.strictEqual(listRes.status, 200);
+    assert.ok(listRes.body.some(r => r.id === evidenceRequestId));
+  });
+
+  // Dual-Mode Razorpay / UPI Payments & Refund
+  let paymentOrderRef;
+  await testAsync('POST /payments/order creates order with idempotency protection', async () => {
+    const idempotencyKey = `idem_${Date.now()}`;
+    const res1 = await makeRequest('POST', '/payments/order', {
+      matterId,
+      amountInr: 99.00,
+      idempotencyKey
+    }, user1Token);
+    assert.strictEqual(res1.status, 200);
+    assert.strictEqual(res1.body.totalInr, 116.82);
+    paymentOrderRef = res1.body.orderReference;
+
+    // Replay same idempotencyKey
+    const res2 = await makeRequest('POST', '/payments/order', {
+      matterId,
+      amountInr: 99.00,
+      idempotencyKey
+    }, user1Token);
+    assert.strictEqual(res2.status, 200);
+    assert.strictEqual(res2.body.idempotentReplay, true);
+    assert.strictEqual(res2.body.orderReference, paymentOrderRef);
+  });
+
+  await testAsync('POST /payments/verify rejects fraudulent cryptographic signature', async () => {
+    const res = await makeRequest('POST', '/payments/verify', {
+      orderReference: paymentOrderRef,
+      razorpayOrderId: 'order_mock_123',
+      razorpayPaymentId: 'pay_mock_123',
+      razorpaySignature: 'fraudulent_signature_hash'
+    }, user1Token);
+    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.body.code, 'INVALID_SIGNATURE');
+  });
+
+  await testAsync('POST /payments/verify accepts valid signature and captures order', async () => {
+    const res = await makeRequest('POST', '/payments/verify', {
+      orderReference: paymentOrderRef,
+      razorpayOrderId: 'order_mock_123',
+      razorpayPaymentId: 'pay_mock_valid_123',
+      razorpaySignature: 'mock_valid_signature'
+    }, user1Token);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.order.status, 'CAPTURED');
+  });
+
+  await testAsync('POST /payments/refund executes partial refund state machine', async () => {
+    const res = await makeRequest('POST', '/payments/refund', {
+      orderReference: paymentOrderRef,
+      amountInr: 50.00,
+      reason: 'Administrative fee reconciliation'
+    }, adminToken);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.orderStatus, 'PARTIALLY_REFUNDED');
+    assert.strictEqual(Number(res.body.refund.amount_inr), 50.00);
+  });
+
+  // Omnichannel Notifications
+  await testAsync('GET /notifications lists user in-app alerts', async () => {
+    const res = await makeRequest('GET', '/notifications', null, user1Token);
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.body));
+  });
+
+  await testAsync('GET /notifications/logs verifies zero privileged legal leakage', async () => {
+    const res = await makeRequest('GET', '/notifications/logs', null, adminToken);
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.body));
+    // Verify no unmasked confidential case facts in sanitized summary
+    for (const log of res.body) {
+      assert.ok(!log.sanitized_summary.includes('Aadhaar'));
+      assert.ok(!log.sanitized_summary.includes('ConfidentialPrivileged'));
+    }
+  });
+
+  // DPDP Privacy Rights & Admin Stats
+  let grievanceId;
+  await testAsync('POST /privacy/requests exercises Data Principal DPDP 2023 rights', async () => {
+    const res = await makeRequest('POST', '/privacy/requests', {
+      grievanceType: 'DATA_PORTABILITY_EXPORT',
+      grievanceText: 'Request export of all personal data and matter records under DPDP Act 2023 Section 11',
+      matterId
+    }, user1Token);
+    assert.strictEqual(res.status, 201);
+    assert.ok(res.body.request.id);
+    grievanceId = res.body.request.id;
+  });
+
+  await testAsync('GET /admin/privacy-requests and resolve by DPO', async () => {
+    const listRes = await makeRequest('GET', '/admin/privacy-requests', null, adminToken);
+    assert.strictEqual(listRes.status, 200);
+    assert.ok(listRes.body.some(g => g.id === grievanceId));
+
+    const resolveRes = await makeRequest('POST', `/admin/privacy-requests/${grievanceId}/resolve`, {
+      status: 'RESOLVED',
+      dpoNotes: 'Encrypted machine-readable JSON archive dispatched to verified litigant email.',
+      resolutionSummary: 'Data portability export completed within statutory window.'
+    }, adminToken);
+    assert.strictEqual(resolveRes.status, 200);
+    assert.strictEqual(resolveRes.body.request.status, 'RESOLVED');
+  });
+
+  await testAsync('GET /admin/stats returns real system metrics and audit sequences', async () => {
+    const res = await makeRequest('GET', '/admin/stats', null, adminToken);
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.body.totalUsers >= 4);
+    assert.ok(res.body.verifiedAdvocates >= 1);
+    assert.ok(res.body.activeMatters >= 1);
+    assert.ok(res.body.immutableAuditEvents >= 5);
+  });
+
   server.close();
 
   console.log('\n================================================================');

@@ -4,6 +4,8 @@
 .worktrees/
 .data/
 scratch/
+database/backups/*.json
+!database/backups/.gitkeep
 
 
 # Dependencies & Environments

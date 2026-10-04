@@ -415,4 +415,221 @@ CREATE INDEX IF NOT EXISTS idx_court_hearings_matter ON court_hearings(matter_id
 CREATE INDEX IF NOT EXISTS idx_consent_records_user ON consent_records(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_ledger_matter ON audit_ledger(matter_id, sequence_id);
 
+-- ============================================================================
+-- 10. AUTHORITATIVE KNOWLEDGE ENGINE & OFFICIAL SOURCE REGISTRY
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS source_registry (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    source_code VARCHAR(64) UNIQUE NOT NULL,
+    source_name VARCHAR(255) NOT NULL,
+    official_domain VARCHAR(255) NOT NULL,
+    base_url VARCHAR(512) NOT NULL,
+    jurisdiction VARCHAR(64) NOT NULL,
+    authority_level VARCHAR(64) NOT NULL,
+    is_approved BOOLEAN NOT NULL DEFAULT TRUE,
+    sync_schedule VARCHAR(64) DEFAULT 'DAILY',
+    last_synced_at TIMESTAMP WITH TIME ZONE,
+    status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS authoritative_documents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    source_id UUID NOT NULL REFERENCES source_registry(id) ON DELETE CASCADE,
+    document_identifier VARCHAR(255) NOT NULL,
+    title VARCHAR(512) NOT NULL,
+    document_type VARCHAR(64) NOT NULL,
+    jurisdiction VARCHAR(64) NOT NULL,
+    version VARCHAR(32) NOT NULL DEFAULT '1.0',
+    publication_date DATE,
+    effective_date DATE,
+    retrieval_timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    source_url VARCHAR(1024) NOT NULL,
+    content_sha256 CHAR(64) NOT NULL,
+    currency_status VARCHAR(32) NOT NULL DEFAULT 'IN_FORCE',
+    provenance_metadata JSONB DEFAULT '{}'::jsonb,
+    raw_content TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_id, document_identifier, version)
+);
+
+CREATE TABLE IF NOT EXISTS authority_relationships (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    source_doc_id UUID NOT NULL REFERENCES authoritative_documents(id) ON DELETE CASCADE,
+    target_doc_id UUID NOT NULL REFERENCES authoritative_documents(id) ON DELETE CASCADE,
+    relationship_type VARCHAR(32) NOT NULL,
+    effective_date DATE,
+    authoritative_citation VARCHAR(255),
+    ratio_notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================================================
+-- 11. CASEGRAPH EXPANDED OPERATING LAYER (TASKS, DEADLINES, INSTRUCTIONS)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS matter_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    assigned_to_user_id UUID REFERENCES users(id),
+    created_by_user_id UUID NOT NULL REFERENCES users(id),
+    status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+    priority VARCHAR(32) NOT NULL DEFAULT 'MEDIUM',
+    due_date TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS matter_deadlines (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    statutory_basis VARCHAR(255) NOT NULL,
+    deadline_date DATE NOT NULL,
+    is_statutory BOOLEAN NOT NULL DEFAULT TRUE,
+    reminder_days_before INT NOT NULL DEFAULT 7,
+    status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS lawyer_instructions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id) ON DELETE CASCADE,
+    litigant_user_id UUID NOT NULL REFERENCES users(id),
+    advocate_user_id UUID NOT NULL REFERENCES users(id),
+    scope_of_representation TEXT NOT NULL,
+    specific_instructions TEXT NOT NULL,
+    is_privileged BOOLEAN NOT NULL DEFAULT TRUE,
+    client_acknowledged_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    advocate_accepted_at TIMESTAMP WITH TIME ZONE,
+    status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE'
+);
+
+CREATE TABLE IF NOT EXISTS evidence_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id) ON DELETE CASCADE,
+    requested_by_advocate_id UUID NOT NULL REFERENCES users(id),
+    requested_from_user_id UUID NOT NULL REFERENCES users(id),
+    item_title VARCHAR(255) NOT NULL,
+    reason_and_statutory_need TEXT NOT NULL,
+    mandatory_by_date DATE,
+    status VARCHAR(32) NOT NULL DEFAULT 'REQUESTED',
+    fulfilled_document_id UUID REFERENCES evidence_documents(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================================================
+-- 12. PAYMENTS ABSTRACTION & RAZORPAY / UPI RECONCILIATION
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id),
+    user_id UUID NOT NULL REFERENCES users(id),
+    order_reference VARCHAR(64) UNIQUE NOT NULL,
+    amount_inr NUMERIC(10, 2) NOT NULL,
+    gst_inr NUMERIC(10, 2) NOT NULL,
+    total_inr NUMERIC(10, 2) NOT NULL,
+    currency VARCHAR(3) NOT NULL DEFAULT 'INR',
+    status VARCHAR(32) NOT NULL DEFAULT 'CREATED',
+    razorpay_order_id VARCHAR(128),
+    razorpay_payment_id VARCHAR(128),
+    razorpay_signature VARCHAR(256),
+    idempotency_key VARCHAR(128) UNIQUE,
+    gateway_mode VARCHAR(32) NOT NULL DEFAULT 'SANDBOX',
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS refund_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    payment_order_id UUID NOT NULL REFERENCES payment_orders(id),
+    refund_reference VARCHAR(64) UNIQUE NOT NULL,
+    amount_inr NUMERIC(10, 2) NOT NULL,
+    reason TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'INITIATED',
+    razorpay_refund_id VARCHAR(128),
+    processed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ============================================================================
+-- 13. OMNICHANNEL NOTIFICATIONS, SECURITY EVENTS & ADVOCATE REVIEWS
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS notification_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    matter_id UUID REFERENCES matters(id),
+    channel VARCHAR(32) NOT NULL,
+    template_id VARCHAR(64) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    sanitized_summary TEXT NOT NULL,
+    delivery_status VARCHAR(32) NOT NULL DEFAULT 'QUEUED',
+    sent_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS security_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_type VARCHAR(64) NOT NULL,
+    actor_user_id UUID REFERENCES users(id),
+    target_resource VARCHAR(255),
+    ip_address VARCHAR(45) NOT NULL,
+    user_agent TEXT,
+    severity VARCHAR(32) NOT NULL DEFAULT 'WARNING',
+    details JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS case_solver_reviews (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id) ON DELETE CASCADE,
+    advocate_user_id UUID NOT NULL REFERENCES users(id),
+    dossier_id VARCHAR(128) NOT NULL,
+    review_status VARCHAR(32) NOT NULL,
+    advocate_notes TEXT,
+    modified_findings JSONB,
+    reviewed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS dpo_grievances (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    matter_id UUID REFERENCES matters(id) ON DELETE SET NULL,
+    grievance_type VARCHAR(64) NOT NULL,
+    grievance_text TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'SUBMITTED',
+    assigned_dpo_notes TEXT,
+    resolution_summary TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP WITH TIME ZONE
+);
+
+-- ============================================================================
+-- 14. PERFORMANCE INDEXES FOR EXPANDED LAYER
+-- ============================================================================
+
+CREATE INDEX IF NOT EXISTS idx_source_registry_domain ON source_registry(official_domain);
+CREATE INDEX IF NOT EXISTS idx_authoritative_docs_ident ON authoritative_documents(document_identifier);
+CREATE INDEX IF NOT EXISTS idx_authoritative_docs_hash ON authoritative_documents(content_sha256);
+CREATE INDEX IF NOT EXISTS idx_authority_rel_source ON authority_relationships(source_doc_id);
+CREATE INDEX IF NOT EXISTS idx_authority_rel_target ON authority_relationships(target_doc_id);
+CREATE INDEX IF NOT EXISTS idx_matter_tasks_matter ON matter_tasks(matter_id, status);
+CREATE INDEX IF NOT EXISTS idx_matter_tasks_assigned ON matter_tasks(assigned_to_user_id);
+CREATE INDEX IF NOT EXISTS idx_matter_deadlines_matter ON matter_deadlines(matter_id, deadline_date);
+CREATE INDEX IF NOT EXISTS idx_lawyer_instructions_matter ON lawyer_instructions(matter_id);
+CREATE INDEX IF NOT EXISTS idx_evidence_requests_matter ON evidence_requests(matter_id, status);
+CREATE INDEX IF NOT EXISTS idx_payment_orders_matter ON payment_orders(matter_id, status);
+CREATE INDEX IF NOT EXISTS idx_payment_orders_ref ON payment_orders(order_reference);
+CREATE INDEX IF NOT EXISTS idx_notification_logs_user ON notification_logs(user_id, delivery_status);
+CREATE INDEX IF NOT EXISTS idx_security_events_type ON security_events(event_type, severity);
+CREATE INDEX IF NOT EXISTS idx_case_solver_reviews_matter ON case_solver_reviews(matter_id);
+
 COMMIT;

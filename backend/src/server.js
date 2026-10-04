@@ -168,43 +168,79 @@ app.patch(['/matters/:id/status', '/v1/matters/:id/status'], authenticate, autho
 app.get(['/matters/:id/timeline', '/v1/matters/:id/timeline'], authenticate, authorizeMatterAccess, matters.getMatterTimeline);
 app.get(['/matters/:id/messages', '/v1/matters/:id/messages'], authenticate, authorizeMatterAccess, matters.listMessages);
 app.post(['/matters/:id/messages', '/v1/matters/:id/messages'], authenticate, authorizeMatterAccess, matters.postMessage);
+app.post(['/matters/:id/advocate', '/v1/matters/:id/advocate'], authenticate, authorizeMatterAccess, matters.assignAdvocateToMatter);
 
-// 6. CASEGRAPH KNOWLEDGE TOPOLOGY
+// 6. CASEGRAPH KNOWLEDGE TOPOLOGY & OPERATIONS
 app.get(['/matters/:id/graph', '/v1/matters/:id/graph'], authenticate, authorizeMatterAccess, casegraph.getCaseGraphTopology);
 app.post(['/matters/:id/graph/nodes', '/v1/matters/:id/graph/nodes'], authenticate, authorizeMatterAccess, casegraph.addNode);
 app.post(['/matters/:id/graph/edges', '/v1/matters/:id/graph/edges'], authenticate, authorizeMatterAccess, casegraph.addEdge);
+app.get(['/matters/:id/readiness', '/v1/matters/:id/readiness'], authenticate, authorizeMatterAccess, casegraph.calculateCaseReadiness);
+app.get(['/matters/:id/evidence-matrix', '/v1/matters/:id/evidence-matrix'], authenticate, authorizeMatterAccess, casegraph.getEvidenceMatrix);
+app.get(['/matters/:id/next-actions', '/v1/matters/:id/next-actions'], authenticate, authorizeMatterAccess, casegraph.getNextActions);
+app.get(['/matters/:id/tasks', '/v1/matters/:id/tasks'], authenticate, authorizeMatterAccess, casegraph.listTasks);
+app.post(['/matters/:id/tasks', '/v1/matters/:id/tasks'], authenticate, authorizeMatterAccess, casegraph.createTask);
+app.patch(['/matters/:id/tasks/:taskId', '/v1/matters/:id/tasks/:taskId'], authenticate, authorizeMatterAccess, casegraph.updateTask);
+app.get(['/matters/:id/deadlines', '/v1/matters/:id/deadlines'], authenticate, authorizeMatterAccess, casegraph.listDeadlines);
+app.post(['/matters/:id/deadlines', '/v1/matters/:id/deadlines'], authenticate, authorizeMatterAccess, casegraph.createDeadline);
+app.get(['/matters/:id/instructions', '/v1/matters/:id/instructions'], authenticate, authorizeMatterAccess, casegraph.listLawyerInstructions);
+app.post(['/matters/:id/instructions', '/v1/matters/:id/instructions'], authenticate, authorizeMatterAccess, casegraph.createLawyerInstruction);
+app.post(['/matters/:id/instructions/:instructionId/sign', '/v1/matters/:id/instructions/:instructionId/sign'], authenticate, authorizeMatterAccess, casegraph.signLawyerInstruction);
 
 // 7. EVIDENCE VAULT & BSA 2023 SEC 63 CERTIFICATES
 app.post(['/matters/:id/evidence/upload', '/v1/matters/:id/evidence/upload'], authenticate, authorizeMatterAccess, upload.single('file'), evidence.uploadEvidenceDocument);
 app.get(['/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
 app.post(['/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
+app.get(['/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
+app.get(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.listEvidenceRequests);
+app.post(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.createEvidenceRequest);
+app.post(['/matters/:id/evidence-requests/:requestId/fulfill', '/v1/matters/:id/evidence-requests/:requestId/fulfill'], authenticate, authorizeMatterAccess, evidence.fulfillEvidenceRequest);
 
 // 8. CASE SOLVER
 app.post(['/matters/:id/solver/analyze', '/v1/matters/:id/solver/analyze'], authenticate, authorizeMatterAccess, casesolver.runCaseSolver);
 app.get(['/matters/:id/solver/dossier', '/v1/matters/:id/solver/dossier'], authenticate, authorizeMatterAccess, casesolver.getCaseDossier);
+app.post(['/matters/:id/solver/dossier/review', '/v1/matters/:id/solver/dossier/review'], authenticate, authorizeMatterAccess, casesolver.reviewCaseSolverDossier);
+app.get(['/matters/:id/solver/reviews', '/v1/matters/:id/solver/reviews'], authenticate, authorizeMatterAccess, casesolver.getMatterSolverReviews);
 
-// 9. AUTHORITATIVE SOURCES & CITATIONS
+// 9. AUTHORITATIVE KNOWLEDGE ENGINE & CITATIONS
 app.get(['/statutes', '/v1/statutes'], authoritative.listStatutes);
 app.post(['/citations/verify', '/v1/citations/verify'], authoritative.verifyCitation);
+app.get(['/authoritative/sources', '/v1/authoritative/sources'], authoritative.listApprovedSources);
+app.post(['/authoritative/sources/:sourceCode/sync', '/v1/authoritative/sources/:sourceCode/sync'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), authoritative.syncSource);
+app.get(['/authoritative/documents', '/v1/authoritative/documents'], authoritative.listAuthoritativeDocuments);
+app.get(['/authoritative/documents/:id/provenance', '/v1/authoritative/documents/:id/provenance'], authoritative.getDocumentProvenance);
+app.all(['/authoritative/currency-check', '/v1/authoritative/currency-check'], authoritative.checkStatutoryCurrency);
 
 // 10. APPOINTMENTS
 app.post(['/appointments', '/v1/appointments'], authenticate, appointments.bookAppointment);
 app.get(['/appointments', '/v1/appointments'], authenticate, appointments.listAppointments);
 
-// 11. IN-APP NOTIFICATIONS
+// 11. OMNICHANNEL NOTIFICATIONS
 app.get(['/notifications', '/v1/notifications'], authenticate, notifications.listNotifications);
 app.patch(['/notifications/:id/read', '/v1/notifications/:id/read'], authenticate, notifications.markAsRead);
+app.post(['/notifications/read-all', '/v1/notifications/read-all'], authenticate, notifications.markAllAsRead);
+app.get(['/notifications/logs', '/v1/notifications/logs'], authenticate, notifications.listNotificationLogs);
 
-// 12. BILLING & UPI TECH FEE
-app.post(['/billing/tech-fee/checkout', '/v1/billing/tech-fee/checkout'], authenticate, payments.checkoutTechFee);
-app.post(['/billing/tech-fee/webhook', '/v1/billing/tech-fee/webhook'], payments.handlePaymentWebhook);
+// 12. BILLING & RAZORPAY / UPI TECH FEE
+app.post(['/payments/order', '/v1/payments/order', '/billing/tech-fee/checkout', '/v1/billing/tech-fee/checkout'], authenticate, payments.createPaymentOrder);
+app.post(['/payments/verify', '/v1/payments/verify'], authenticate, payments.verifyPaymentSignature);
+app.post(['/payments/webhook', '/v1/payments/webhook', '/billing/tech-fee/webhook', '/v1/billing/tech-fee/webhook'], payments.handlePaymentWebhook);
+app.post(['/payments/refund', '/v1/payments/refund'], authenticate, payments.processRefund);
+app.get(['/payments/orders/:orderReference', '/v1/payments/orders/:orderReference'], authenticate, payments.getPaymentOrderStatus);
+app.get(['/matters/:id/payments', '/v1/matters/:id/payments'], authenticate, authorizeMatterAccess, payments.listMatterPayments);
 
 // 13. ECOURTS 16-CHAR CNR TRACKER
 app.post(['/matters/:id/cnr/track', '/v1/matters/:id/cnr/track'], authenticate, authorizeMatterAccess, cnr.trackCnrNumber);
 app.get(['/matters/:id/cnr/hearings', '/v1/matters/:id/cnr/hearings'], authenticate, authorizeMatterAccess, cnr.listMatterHearings);
 
 // 14. ADMIN CONSOLE & COMPLIANCE
-app.patch(['/admin/advocates/:id/verification', '/v1/admin/advocates/:id/verification'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.setAdvocateVerification);
+app.get(['/admin/advocates', '/v1/admin/advocates'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listAdvocatesAdmin);
+app.patch(['/admin/advocates/:id/verification', '/v1/admin/advocates/:id/verification', '/admin/advocates/:id/status', '/v1/admin/advocates/:id/status'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.setAdvocateVerification);
+app.get(['/admin/documents', '/v1/admin/documents'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listDocumentsForModeration);
+app.patch(['/admin/documents/:id/status', '/v1/admin/documents/:id/status'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.moderateDocument);
+app.post(['/privacy/requests', '/v1/privacy/requests'], authenticate, admin.submitPrivacyRequest);
+app.get(['/admin/privacy-requests', '/v1/admin/privacy-requests'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listPrivacyRequests);
+app.post(['/admin/privacy-requests/:id/resolve', '/v1/admin/privacy-requests/:id/resolve'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.resolvePrivacyRequest);
+app.get(['/admin/security-events', '/v1/admin/security-events'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listSecurityEvents);
 app.get(['/admin/audit-ledger', '/v1/admin/audit-ledger'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listAuditLedger);
 app.get(['/admin/stats', '/v1/admin/stats'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.getSystemStats);
 
@@ -222,11 +258,21 @@ for (const cand of frontendCandidates) {
   }
 }
 
+const API_PREFIXES = [
+  '/v1', '/auth', '/matters', '/intake', '/advocates', '/admin',
+  '/billing', '/evidence', '/health', '/ready', '/statutes',
+  '/citations', '/appointments', '/notifications', '/payments',
+  '/authoritative', '/consent', '/privacy'
+];
+
 if (resolvedFrontendDir) {
   app.use(express.static(resolvedFrontendDir));
   app.use((req, res, next) => {
-    if (req.method === 'GET' && req.accepts('html') && !req.path.startsWith('/v1') && !req.path.startsWith('/auth') && !req.path.startsWith('/matters') && !req.path.startsWith('/intake') && !req.path.startsWith('/advocates') && !req.path.startsWith('/admin') && !req.path.startsWith('/billing') && !req.path.startsWith('/evidence') && !req.path.startsWith('/health') && !req.path.startsWith('/ready') && !req.path.startsWith('/statutes') && !req.path.startsWith('/citations') && !req.path.startsWith('/appointments') && !req.path.startsWith('/notifications')) {
-      return res.sendFile(path.join(resolvedFrontendDir, 'index.html'));
+    if (req.method === 'GET' && req.accepts('html')) {
+      const isApi = API_PREFIXES.some(prefix => req.path === prefix || req.path.startsWith(prefix + '/'));
+      if (!isApi) {
+        return res.sendFile(path.join(resolvedFrontendDir, 'index.html'));
+      }
     }
     next();
   });

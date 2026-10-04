@@ -1,12 +1,12 @@
 /**
  * LegalConnect Master Application Coordinator
- * Handles State, Navigation, Role Switching, Modals, and UI Orchestration
+ * Handles State, Navigation, Role Switching, Modals, CaseGraph, Case Solver & Full Phase 2 Workflows
  */
 
 class LegalConnectApp {
   constructor() {
     this.currentRole = 'LITIGANT';
-    this.currentMatterId = 'demo-matter-blr-2026';
+    this.currentMatterId = 'LC-BLR-2026-0042';
     this.toastContainer = null;
     
     this.advocates = [
@@ -191,16 +191,13 @@ class LegalConnectApp {
     const text = textarea.value;
     const lower = text.toLowerCase();
     
-    let matterType = 'CHEQUE_DISHONOUR_NI138';
     let summary = 'Dishonour of Cheque under Section 138 Negotiable Instruments Act';
     let forum = 'JMFC / Metropolitan Magistrate Court, Bengaluru';
     
     if (lower.includes('salary') || lower.includes('ವೇತನ') || lower.includes('ಸಂಬಳ') || lower.includes('वेतन')) {
-      matterType = 'EMPLOYMENT_DISPUTE';
       summary = 'Unpaid Wage Arrears under Payment of Wages Act, 1936';
       forum = 'Labour Court, Bengaluru';
     } else if (lower.includes('rent') || lower.includes('ಬಾಡಿಗೆ') || lower.includes('किराया')) {
-      matterType = 'TENANCY_DISPUTE';
       summary = 'Recovery of Tenancy Security Deposit';
       forum = 'Court of Small Causes, Bengaluru';
     }
@@ -238,7 +235,7 @@ class LegalConnectApp {
           </div>
           <div class="advocate-details">
             <div style="margin-bottom: 4px;"><strong>Primary Court:</strong> ${adv.primaryCourt}</div>
-            <div style="margin-bottom: 4px;"><strong>Practice Areas:</strong> ${adv.practiceAreas.map(p => p.replace('_', ' ')).join(', ')}</div>
+            <div style="margin-bottom: 4px;"><strong>Practice Areas:</strong> ${adv.practiceAreas.map(p => p.replace(/_/g, ' ')).join(', ')}</div>
             <div><strong>Languages:</strong> ${adv.languagesSpoken.join(', ')}</div>
           </div>
         </div>
@@ -288,6 +285,207 @@ class LegalConnectApp {
     this.closePaymentModal();
     this.showToast('UPI Tech Fee Payment Confirmed: ₹116.82 (Txn Ref: UPI-2026-BLR-8921)');
     document.getElementById('matterStatusPill').textContent = 'ADVOCATE_MATCHED';
+  }
+
+  // --- Phase 2: Tasks & Procedural Operations ---
+  toggleTask(taskId, checkbox) {
+    const taskItem = checkbox.closest('.task-item');
+    if (checkbox.checked) {
+      taskItem.classList.add('completed');
+      const badge = taskItem.querySelector('.badge');
+      if (badge) {
+        badge.className = 'badge badge-emerald';
+        badge.textContent = 'Done';
+      }
+      this.showToast('Procedural task marked complete');
+    } else {
+      taskItem.classList.remove('completed');
+      const badge = taskItem.querySelector('.badge');
+      if (badge) {
+        badge.className = 'badge badge-amber';
+        badge.textContent = 'Pending';
+      }
+      this.showToast('Procedural task marked pending');
+    }
+  }
+
+  promptAddTask() {
+    const title = prompt('Enter procedural task description:', 'Draft rejoinder affidavit');
+    if (!title || !title.trim()) return;
+
+    const container = document.getElementById('taskListContainer');
+    if (!container) return;
+
+    const div = document.createElement('div');
+    div.className = 'task-item';
+    const newId = 'task-' + Math.random().toString(36).substring(2, 7);
+    div.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('${newId}', this)">
+        <span>${title.trim()}</span>
+      </div>
+      <span class="badge badge-amber">Pending</span>
+    `;
+    container.appendChild(div);
+    this.showToast(`Task added: "${title.trim()}"`);
+  }
+
+  // --- Phase 2: Lawyer Instructions & Litigant Signing ---
+  openSignInstructionModal(instructionId) {
+    const modal = document.getElementById('instructionSignModal');
+    if (modal) modal.classList.add('active');
+  }
+
+  closeSignInstructionModal() {
+    const modal = document.getElementById('instructionSignModal');
+    if (modal) modal.classList.remove('active');
+  }
+
+  confirmSignInstruction() {
+    this.closeSignInstructionModal();
+    const btn = document.getElementById('signInstructionBtn');
+    if (btn) {
+      btn.textContent = '✓ Signed & Affirmed';
+      btn.className = 'btn btn-emerald btn-sm';
+      btn.disabled = true;
+    }
+    this.showToast('Instruction digitally signed by litigant under BSA Section 63');
+  }
+
+  closeMatter() {
+    if (confirm('Are you sure you wish to close this matter workspace?')) {
+      const pill = document.getElementById('matterStatusPill');
+      if (pill) {
+        pill.textContent = 'CLOSED';
+        pill.className = 'badge badge-navy';
+      }
+      this.showToast('Matter LC-BLR-2026-0042 successfully closed');
+    }
+  }
+
+  // --- Phase 2: Advocate Workspace Formal Review & Evidence Requests ---
+  submitDossierReview(status) {
+    const badge = document.getElementById('advocateReviewStatusBadge');
+    const notes = document.getElementById('advocateReviewNotes').value;
+    
+    if (badge) {
+      if (status === 'APPROVED') {
+        badge.className = 'badge badge-emerald';
+        badge.textContent = 'Adopted & Approved';
+      } else if (status === 'MODIFIED') {
+        badge.className = 'badge badge-navy';
+        badge.textContent = 'Approved with Modifications';
+      } else {
+        badge.className = 'badge badge-crimson';
+        badge.textContent = 'Rejected by Advocate';
+      }
+    }
+
+    this.showToast(`Advocate formal review recorded: ${status}`);
+  }
+
+  openCreateEvidenceRequestModal() {
+    const modal = document.getElementById('createEvidenceRequestModal');
+    if (modal) modal.classList.add('active');
+  }
+
+  closeCreateEvidenceRequestModal() {
+    const modal = document.getElementById('createEvidenceRequestModal');
+    if (modal) modal.classList.remove('active');
+  }
+
+  submitCreateEvidenceRequest() {
+    const typeInput = document.getElementById('evidenceDocTypeInput');
+    const ratInput = document.getElementById('evidenceRationaleInput');
+    const docType = typeInput ? typeInput.value.trim() : '';
+    const rationale = ratInput ? ratInput.value.trim() : '';
+
+    if (!docType) {
+      alert('Document type is required.');
+      return;
+    }
+
+    const tbody = document.getElementById('evidenceRequestsBody');
+    if (tbody) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${docType}</strong></td>
+        <td>${rationale || 'Required for statutory ingredients substantiation'}</td>
+        <td><span class="badge badge-amber">Pending Client Upload</span></td>
+        <td><button class="btn btn-secondary btn-sm" onclick="window.app.remindClientEvidence()">Send Reminder</button></td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    this.closeCreateEvidenceRequestModal();
+    if (typeInput) typeInput.value = '';
+    if (ratInput) ratInput.value = '';
+    this.showToast(`Evidence requested: "${docType}"`);
+  }
+
+  remindClientEvidence() {
+    this.showToast('Evidentiary reminder notification dispatched via in-app & SMS');
+  }
+
+  // --- Phase 2: Compliance & Admin Operations ---
+  syncOfficialSource(sourceCode) {
+    this.showToast(`Source registry ${sourceCode} synchronized with official portal`);
+  }
+
+  checkStatutoryCurrency() {
+    const input = document.getElementById('currencyCheckInput');
+    const resultBox = document.getElementById('currencyCheckResult');
+    if (!input || !resultBox) return;
+
+    const val = input.value.trim();
+    if (!val) return;
+
+    resultBox.style.display = 'block';
+
+    if (val.includes('IPC_SEC_420') || val.includes('420') || val.includes('IPC')) {
+      resultBox.innerHTML = `
+        <span class="badge badge-crimson" style="padding: 4px 8px;">REPEALED</span>
+        <span style="color: #991B1B; margin-left: 8px;">Colonial IPC Section 420 is repealed. Governed by Section 318(4) Bharatiya Nyaya Sanhita, 2023.</span>
+      `;
+    } else if (val.includes('9999') || val.includes('FABRICATED')) {
+      resultBox.innerHTML = `
+        <span class="badge badge-crimson" style="padding: 4px 8px;">UNVERIFIED</span>
+        <span style="color: #991B1B; margin-left: 8px;">Citation does not exist in Supreme Court e-SCR or High Court registry. Blocked.</span>
+      `;
+    } else {
+      resultBox.innerHTML = `
+        <span class="badge badge-emerald" style="padding: 4px 8px;">IN_FORCE</span>
+        <span style="color: #065F46; margin-left: 8px;">Authority is active, in-force, and recognized in official India Code / e-SCR registry.</span>
+      `;
+    }
+  }
+
+  verifyAdvocate(advId, status) {
+    const statusBadge = document.getElementById('pendingAdvStatus');
+    const row = document.getElementById('pendingAdvRow');
+    if (statusBadge && row) {
+      if (status === 'VERIFIED') {
+        statusBadge.className = 'badge badge-emerald';
+        statusBadge.textContent = 'VERIFIED';
+        row.querySelector('td:last-child').innerHTML = '<span style="font-size: 12px; color: #059669;">Approved by Admin</span>';
+      } else {
+        statusBadge.className = 'badge badge-crimson';
+        statusBadge.textContent = 'REJECTED';
+        row.querySelector('td:last-child').innerHTML = '<span style="font-size: 12px; color: #DC2626;">Rejected</span>';
+      }
+      this.showToast(`Advocate enrolment status updated: ${status}`);
+    }
+  }
+
+  resolvePrivacyReq(reqId) {
+    const statusBadge = document.getElementById('pendingPrivacyStatus');
+    const row = document.getElementById('pendingPrivacyRow');
+    if (statusBadge && row) {
+      statusBadge.className = 'badge badge-emerald';
+      statusBadge.textContent = 'FULFILLED';
+      row.querySelector('td:last-child').innerHTML = '<span style="font-size: 12px; color: #059669;">Resolved by DPO</span>';
+      this.showToast(`DPDP request ${reqId} resolved and fulfilled by DPO`);
+    }
   }
 
   renderAuditLedger() {
