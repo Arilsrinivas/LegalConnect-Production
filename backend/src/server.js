@@ -296,18 +296,51 @@ app.use((err, req, res, next) => {
   });
 });
 
-if (require.main === module) {
-  (async () => {
-    try {
-      await getDatabase();
-      app.listen(config.PORT, () => {
-        console.log(`[LegalConnect Production Backend] Listening on port ${config.PORT}`);
-      });
-    } catch (err) {
-      console.error('Failed to start server:', err);
+let server = null;
+
+async function startServer() {
+  await getDatabase();
+  server = app.listen(config.PORT, () => {
+    console.log(`[LegalConnect Production Backend] Listening on port ${config.PORT}`);
+  });
+  return server;
+}
+
+async function gracefulShutdown(signal) {
+  console.log(`[LegalConnect] Received ${signal}. Starting graceful shutdown...`);
+  if (server) {
+    server.close(async () => {
+      console.log('[LegalConnect] HTTP server closed.');
+      try {
+        const db = await getDatabase();
+        if (db && typeof db.close === 'function') {
+          await db.close();
+          console.log('[LegalConnect] Database connections closed.');
+        }
+      } catch (err) {
+        console.error('[LegalConnect] Error closing database:', err.message);
+      }
+      process.exit(0);
+    });
+
+    // Force exit after 10s timeout
+    setTimeout(() => {
+      console.error('[LegalConnect] Graceful shutdown timeout (10s). Forcing process exit.');
       process.exit(1);
-    }
-  })();
+    }, 10000).unref();
+  } else {
+    process.exit(0);
+  }
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+if (require.main === module) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
 }
 
 module.exports = app;

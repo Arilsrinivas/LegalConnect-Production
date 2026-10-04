@@ -23,12 +23,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
 
-RUN apk add --no-cache curl
+RUN apk add --no-cache curl && \
+    mkdir -p /app/data/vault /app/backend/storage /app/database/backups
+
+COPY --chown=node:node --from=builder /app /app
 
 # Run as non-root user
 USER node
-
-COPY --chown=node:node --from=builder /app /app
 
 EXPOSE 8080
 

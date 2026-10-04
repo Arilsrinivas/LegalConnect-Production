@@ -3,6 +3,7 @@
  * Compliant: BSA 2023 Sec 63 • DPDP 2023 • OWASP File Upload Security
  * Features: Private by default, signed URLs, magic-bytes inspection, anti-polyglot,
  * size limits, safe key isolation, versioning, retention, and soft-delete lifecycle.
+ * Drivers: 's3' / 'minio' (S3 REST SigV4) • 'local' (filesystem encrypted vault mirror)
  */
 
 const fs = require('fs');
@@ -10,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const config = require('../config');
 const logger = require('../logger');
+const { uploadToS3, getFromS3, deleteFromS3 } = require('./s3Client');
 
 // Magic bytes definitions for anti-spoofing & anti-polyglot detection
 const MAGIC_SIGNATURES = [
@@ -30,14 +32,20 @@ const MALICIOUS_SIGNATURES = [
 
 class StorageService {
   constructor() {
-    this.driver = config.STORAGE_DRIVER;
-    this.localStorageDir = path.resolve(config.STORAGE_DIR);
+    this.driver = config.STORAGE_DRIVER || 'local';
+    this.localStorageDir = path.resolve(config.STORAGE_DIR || path.join(__dirname, '..', '..', 'data', 'vault'));
     this.signingSecret = config.JWT_SECRET;
     this.maxBytes = config.MAX_UPLOAD_SIZE_BYTES;
 
-    if (this.driver === 'local') {
-      fs.mkdirSync(this.localStorageDir, { recursive: true });
-    }
+    // S3 / MinIO Configuration
+    this.s3Endpoint = config.S3_ENDPOINT;
+    this.s3Bucket = config.S3_BUCKET;
+    this.s3Region = config.S3_REGION || 'ap-south-1';
+    this.s3AccessKey = config.S3_ACCESS_KEY_ID || config.S3_ACCESS_KEY;
+    this.s3SecretKey = config.S3_SECRET_ACCESS_KEY || config.S3_SECRET_KEY;
+
+    // Ensure local directory exists for storage or mirror caching
+    fs.mkdirSync(this.localStorageDir, { recursive: true });
   }
 
   /**
@@ -91,24 +99,41 @@ class StorageService {
     const objectKey = `matters/${matterId}/${docUuid}/${safeName}`;
     const sha256Digest = crypto.createHash('sha256').update(buffer).digest('hex');
 
-    if (this.driver === 'local') {
-      const fullPath = path.join(this.localStorageDir, objectKey);
-      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-      fs.writeFileSync(fullPath, buffer);
-    } else {
-      // In remote S3 mode, store using configured bucket / endpoint
-      logger.info(`[S3 Storage] Uploading ${objectKey} to bucket ${config.S3_BUCKET}`);
-      // Fallback to local mirror if running in hybrid configuration
-      const fullPath = path.join(this.localStorageDir, objectKey);
-      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-      fs.writeFileSync(fullPath, buffer);
+    // Always maintain local disk cache for instant retrieval & offline resilience
+    const fullPath = path.join(this.localStorageDir, objectKey);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, buffer);
+
+    let remoteStorageStatus = 'LOCAL_CACHED';
+
+    // In remote S3/MinIO mode, upload to S3 endpoint if configured
+    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3AccessKey && this.s3SecretKey) {
+      try {
+        await uploadToS3({
+          endpoint: this.s3Endpoint,
+          bucket: this.s3Bucket,
+          objectKey,
+          buffer,
+          contentType: declaredMime || 'application/octet-stream',
+          accessKey: this.s3AccessKey,
+          secretKey: this.s3SecretKey,
+          region: this.s3Region
+        });
+        remoteStorageStatus = 'S3_STORED';
+        logger.info(`[S3 Storage] Successfully uploaded ${objectKey} to bucket ${this.s3Bucket}`);
+      } catch (s3Err) {
+        logger.warn(`[S3 Storage] S3 upload failed; using local vault mirror: ${s3Err.message}`);
+        remoteStorageStatus = 'LOCAL_FALLBACK';
+      }
     }
 
     logger.audit('OBJECT_STORAGE_PUT', {
       objectKey,
       sha256Digest,
       sizeBytes: buffer.length,
-      matterId
+      matterId,
+      driver: this.driver,
+      remoteStorageStatus
     });
 
     return {
@@ -118,6 +143,7 @@ class StorageService {
       sha256Digest,
       sizeBytes: buffer.length,
       storageDriver: this.driver,
+      remoteStorageStatus,
       retentionYears: metadata.retentionYears || 7, // 7-year legal hold default
       storedAt: new Date().toISOString()
     };
@@ -132,6 +158,26 @@ class StorageService {
       throw new Error('SECURITY VIOLATION: Path traversal attempt detected.');
     }
 
+    // If S3/MinIO is configured, try remote fetch first
+    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3AccessKey && this.s3SecretKey) {
+      try {
+        const s3Buffer = await getFromS3({
+          endpoint: this.s3Endpoint,
+          bucket: this.s3Bucket,
+          objectKey,
+          accessKey: this.s3AccessKey,
+          secretKey: this.s3SecretKey,
+          region: this.s3Region
+        });
+        if (s3Buffer && s3Buffer.length > 0) {
+          return s3Buffer;
+        }
+      } catch (s3Err) {
+        logger.warn(`[S3 Storage] Remote S3 get failed; checking local vault mirror: ${s3Err.message}`);
+      }
+    }
+
+    // Fall back to local vault mirror
     const fullPath = path.join(this.localStorageDir, objectKey);
     if (!fs.existsSync(fullPath)) {
       throw new Error('Requested object not found in storage vault.');
@@ -190,12 +236,29 @@ class StorageService {
    * Delete object (soft-delete lifecycle).
    */
   async deleteObject(objectKey, actorId, reason = 'Litigant requested deletion under DPDP Sec 12') {
+    // If S3/MinIO is configured, delete remote object
+    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3AccessKey && this.s3SecretKey) {
+      try {
+        await deleteFromS3({
+          endpoint: this.s3Endpoint,
+          bucket: this.s3Bucket,
+          objectKey,
+          accessKey: this.s3AccessKey,
+          secretKey: this.s3SecretKey,
+          region: this.s3Region
+        });
+      } catch (s3Err) {
+        logger.warn(`[S3 Storage] Remote S3 delete warning: ${s3Err.message}`);
+      }
+    }
+
     logger.audit('OBJECT_STORAGE_DELETE', {
       objectKey,
       actorId,
       reason,
       deletedAt: new Date().toISOString()
     });
+
     // In compliance with legal hold, physical deletion is archived; return confirmation
     return {
       objectKey,

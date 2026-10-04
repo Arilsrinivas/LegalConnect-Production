@@ -14,8 +14,9 @@
     "test:aiml": "node ai/evals/adversarial.test.js",
     "test:perf": "node backend/tests/performance.test.js",
     "test:dr": "node backend/tests/disaster-recovery.test.js",
+    "test:deployment": "node backend/tests/deployment-config.test.js",
     "test:browser": "node scripts/validation/run-browser-verification.js",
-    "test": "node backend/tests/test-runner.js && node backend/tests/security-redteam.test.js && node ai/evals/adversarial.test.js && node backend/tests/performance.test.js && node backend/tests/disaster-recovery.test.js"
+    "test": "node backend/tests/test-runner.js && node backend/tests/security-redteam.test.js && node ai/evals/adversarial.test.js && node backend/tests/performance.test.js && node backend/tests/disaster-recovery.test.js && node backend/tests/deployment-config.test.js"
   },
   "repository": {
     "type": "git",

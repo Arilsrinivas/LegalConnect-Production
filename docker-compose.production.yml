@@ -1,8 +1,7 @@
-version: '3.8'
-
 # ============================================================================
-# LEGALCONNECT FULL PRODUCTION STACK
-# Services: App • PostgreSQL 16 • MinIO Vault Storage • Nginx • Automated Backup
+# LEGALCONNECT PUBLIC PRODUCTION DOCKER STACK
+# Services: App • PostgreSQL 16 • MinIO Private Vault • Nginx Gateway • Backup Cron
+# Standard: Compose v2 • Zero Hardcoded Secrets • Non-Root App • Strict Health Checks
 # ============================================================================
 
 networks:
@@ -18,32 +17,43 @@ volumes:
     driver: local
   backup_snapshots:
     driver: local
-  nginx_ssl:
-    driver: local
 
 services:
-  # 1. Main Application Node.js 22 LTS Runtime
+  # 1. Main Application Node.js 22 LTS Runtime (Runs as non-root user 'node')
   app:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: legalconnect-app
-    restart: always
+    restart: unless-stopped
     environment:
       - NODE_ENV=production
       - PORT=8080
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-legalconnect}:${POSTGRES_PASSWORD:-ChangeMeSecurePassword2026!}@postgres:5432/${POSTGRES_DB:-legalconnect_prod}?sslmode=disable
+      - APP_BASE_URL=${APP_BASE_URL:-https://legalconnect.in}
+      - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET}
-      - STORAGE_DRIVER=${STORAGE_DRIVER:-local}
+      - ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}
+      - STORAGE_DRIVER=${STORAGE_DRIVER:-s3}
       - STORAGE_DIR=/app/data/vault
-      - S3_BUCKET=${S3_BUCKET:-legalconnect-vault}
-      - S3_ENDPOINT=${S3_ENDPOINT:-http://minio:9000}
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minio_admin}
-      - S3_SECRET_KEY=${S3_SECRET_KEY:-minio_secret_key_2026!}
+      - S3_BUCKET=${S3_BUCKET}
+      - S3_ENDPOINT=${S3_ENDPOINT}
+      - S3_REGION=${S3_REGION:-ap-south-1}
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}
+      - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY}
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY_ID}
+      - S3_SECRET_KEY=${S3_SECRET_ACCESS_KEY}
       - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}
       - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}
       - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}
-      - CORS_ORIGINS=https://legalconnect.in,https://www.legalconnect.in
+      - PAYMENT_MODE=${PAYMENT_MODE:-production}
+      - COMMUNICATION_MODE=${COMMUNICATION_MODE:-live}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - SMS_GATEWAY_URL=${SMS_GATEWAY_URL}
+      - SMS_API_KEY=${SMS_API_KEY}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://legalconnect.in,https://www.legalconnect.in}
     volumes:
       - minio_vault_data:/app/data/vault
     networks:
@@ -64,18 +74,18 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: legalconnect-postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      - POSTGRES_USER=${POSTGRES_USER:-legalconnect}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-ChangeMeSecurePassword2026!}
-      - POSTGRES_DB=${POSTGRES_DB:-legalconnect_prod}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./contracts/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     networks:
       - legalconnect-internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-legalconnect} -d ${POSTGRES_DB:-legalconnect_prod}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -84,10 +94,10 @@ services:
   minio:
     image: minio/minio:RELEASE.2024-03-30T09-41-56Z
     container_name: legalconnect-minio
-    restart: always
+    restart: unless-stopped
     environment:
-      - MINIO_ROOT_USER=${S3_ACCESS_KEY:-minio_admin}
-      - MINIO_ROOT_PASSWORD=${S3_SECRET_KEY:-minio_secret_key_2026!}
+      - MINIO_ROOT_USER=${S3_ACCESS_KEY_ID}
+      - MINIO_ROOT_PASSWORD=${S3_SECRET_ACCESS_KEY}
     command: server /data --console-address ":9001"
     volumes:
       - minio_vault_data:/data
@@ -99,17 +109,17 @@ services:
       timeout: 5s
       retries: 3
 
-  # 4. Automated Backup & Cold Snapshot Rotation Service
+  # 4. Automated Cold Backup & Snapshot Rotation Service
   backup-cron:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: legalconnect-backup-cron
-    restart: always
+    restart: unless-stopped
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-legalconnect}:${POSTGRES_PASSWORD:-ChangeMeSecurePassword2026!}@postgres:5432/${POSTGRES_DB:-legalconnect_prod}?sslmode=disable
-      - MAX_BACKUPS_RETAINED=30
+      - DATABASE_URL=${DATABASE_URL}
+      - MAX_BACKUPS_RETAINED=${MAX_BACKUPS_RETAINED:-30}
     command: ["node", "-e", "setInterval(() => require('./scripts/backup-cron').runScheduledBackup().catch(console.error), 24*60*60*1000); require('./scripts/backup-cron').runScheduledBackup().catch(console.error);"]
     volumes:
       - backup_snapshots:/app/database/backups
@@ -123,13 +133,13 @@ services:
   nginx:
     image: nginx:1.25-alpine
     container_name: legalconnect-nginx
-    restart: always
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - nginx_ssl:/etc/nginx/ssl:ro
+      - ${SSL_CERTS_DIR:-/etc/letsencrypt}:/etc/nginx/ssl:ro
     networks:
       - legalconnect-public
       - legalconnect-internal

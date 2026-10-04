@@ -1,5 +1,5 @@
 /**
- * LegalConnect Production Configuration & Environment Validation Layer
+ * LegalConnect Configuration & Environment Validation Layer
  * Compliant: BCI Rule 36 • DPDP Act 2023 • BSA 2023 Sec 63 • IT Act Sec 79 • OWASP Production Config Standards
  */
 
@@ -16,6 +16,8 @@ function validateProductionConfig(env = process.env) {
     errors.push('DATABASE_URL is strictly mandatory in production. Accidental PGlite/embedded fallback is prohibited.');
   } else if (!env.DATABASE_URL.startsWith('postgres://') && !env.DATABASE_URL.startsWith('postgresql://')) {
     errors.push('DATABASE_URL must be a valid PostgreSQL connection URI (starting with postgres:// or postgresql://).');
+  } else if (env.DATABASE_URL.includes('sslmode=disable') && env.ALLOW_INSECURE_DB_IN_PRODUCTION !== 'true') {
+    errors.push('DATABASE_URL in production must not use sslmode=disable. Secure SSL connection is required (sslmode=require or verify-full).');
   }
 
   // 2. JWT & Session Secrets
@@ -36,10 +38,13 @@ function validateProductionConfig(env = process.env) {
 
   // 4. Object Storage Configuration
   const storageDriver = (env.STORAGE_DRIVER || 's3').toLowerCase();
+  const s3AccessKey = env.S3_ACCESS_KEY_ID || env.S3_ACCESS_KEY;
+  const s3SecretKey = env.S3_SECRET_ACCESS_KEY || env.S3_SECRET_KEY;
+
   if (['s3', 'minio'].includes(storageDriver)) {
     if (!env.S3_BUCKET) errors.push(`S3_BUCKET is required for ${storageDriver} object storage driver.`);
-    if (!env.S3_ACCESS_KEY_ID) errors.push(`S3_ACCESS_KEY_ID is required for ${storageDriver} object storage driver.`);
-    if (!env.S3_SECRET_ACCESS_KEY) errors.push(`S3_SECRET_ACCESS_KEY is required for ${storageDriver} object storage driver.`);
+    if (!s3AccessKey) errors.push(`S3_ACCESS_KEY_ID (or S3_ACCESS_KEY) is required for ${storageDriver} object storage driver.`);
+    if (!s3SecretKey) errors.push(`S3_SECRET_ACCESS_KEY (or S3_SECRET_KEY) is required for ${storageDriver} object storage driver.`);
   } else if (storageDriver === 'local' && env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION !== 'true') {
     errors.push('Local storage is not permitted in production unless ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true is explicitly set.');
   }
@@ -69,11 +74,57 @@ function validateProductionConfig(env = process.env) {
   return { isValid: errors.length === 0, errors, warnings };
 }
 
+function validateStagingConfig(env = process.env) {
+  const errors = [];
+  const warnings = [];
+
+  // 1. Staging Database (Prohibits accidental embedded PGlite fallback)
+  if (!env.DATABASE_URL) {
+    errors.push('DATABASE_URL is mandatory in staging. Accidental embedded database fallback is prohibited.');
+  } else if (!env.DATABASE_URL.startsWith('postgres://') && !env.DATABASE_URL.startsWith('postgresql://')) {
+    errors.push('DATABASE_URL must be a valid PostgreSQL connection URI.');
+  }
+
+  // 2. JWT & Session Secrets
+  if (!env.JWT_SECRET) {
+    errors.push('JWT_SECRET is required in staging.');
+  } else if (env.JWT_SECRET.length < 16) {
+    errors.push('JWT_SECRET must be at least 16 characters in staging.');
+  }
+
+  // 3. Encryption Master Secret
+  if (!env.ENCRYPTION_KEY_SECRET) {
+    errors.push('ENCRYPTION_KEY_SECRET is required in staging.');
+  } else if (env.ENCRYPTION_KEY_SECRET.length < 16) {
+    errors.push('ENCRYPTION_KEY_SECRET must be at least 16 characters in staging.');
+  }
+
+  // 4. Object Storage
+  const storageDriver = (env.STORAGE_DRIVER || 'local').toLowerCase();
+  const s3AccessKey = env.S3_ACCESS_KEY_ID || env.S3_ACCESS_KEY;
+  const s3SecretKey = env.S3_SECRET_ACCESS_KEY || env.S3_SECRET_KEY;
+
+  if (['s3', 'minio'].includes(storageDriver)) {
+    if (!env.S3_BUCKET) errors.push(`S3_BUCKET is required for ${storageDriver} object storage driver.`);
+    if (!s3AccessKey) errors.push(`S3_ACCESS_KEY_ID (or S3_ACCESS_KEY) is required for ${storageDriver} object storage driver.`);
+    if (!s3SecretKey) errors.push(`S3_SECRET_ACCESS_KEY (or S3_SECRET_KEY) is required for ${storageDriver} object storage driver.`);
+  }
+
+  // 5. Payment Notice
+  const paymentMode = (env.PAYMENT_MODE || 'sandbox').toLowerCase();
+  if (paymentMode !== 'production') {
+    warnings.push('Staging payment mode set to sandbox (EXTERNAL ACTIVATION REQUIRED for live payment).');
+  }
+
+  return { isValid: errors.length === 0, errors, warnings };
+}
+
 // Current runtime environment
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const isProduction = NODE_ENV === 'production';
+const isStaging = NODE_ENV === 'staging';
 
-// In production, execute immediate validation gate
+// Execute immediate validation gates
 if (isProduction) {
   const result = validateProductionConfig(process.env);
   if (!result.isValid) {
@@ -91,11 +142,29 @@ if (isProduction) {
   if (result.warnings.length > 0) {
     result.warnings.forEach(w => console.warn(`[CONFIG WARNING] ${w}`));
   }
+} else if (isStaging) {
+  const result = validateStagingConfig(process.env);
+  if (!result.isValid) {
+    const errorBanner = [
+      '================================================================================',
+      ' FATAL: STAGING CONFIGURATION VALIDATION FAILED',
+      ' LegalConnect startup blocked to prevent incomplete staging deployment.',
+      '================================================================================',
+      ...result.errors.map(err => `  [MISSING/INVALID]: ${err}`),
+      '================================================================================'
+    ].join('\n');
+    console.error(errorBanner);
+    throw new Error(`Staging Configuration Error:\n${result.errors.join('\n')}`);
+  }
+  if (result.warnings.length > 0) {
+    result.warnings.forEach(w => console.warn(`[STAGING CONFIG WARNING] ${w}`));
+  }
 }
 
 module.exports = {
   NODE_ENV,
   isProduction,
+  isStaging,
   PORT: parseInt(process.env.PORT || '8080', 10),
   APP_BASE_URL: process.env.APP_BASE_URL || 'http://localhost:8080',
   
@@ -113,8 +182,10 @@ module.exports = {
   S3_BUCKET: process.env.S3_BUCKET || 'legalconnect-vault-prod',
   S3_REGION: process.env.S3_REGION || 'ap-south-1',
   S3_ENDPOINT: process.env.S3_ENDPOINT || null,
-  S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID || null,
-  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY || null,
+  S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY || null,
+  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY || process.env.S3_SECRET_KEY || null,
+  S3_ACCESS_KEY: process.env.S3_ACCESS_KEY || process.env.S3_ACCESS_KEY_ID || null,
+  S3_SECRET_KEY: process.env.S3_SECRET_KEY || process.env.S3_SECRET_ACCESS_KEY || null,
   MAX_UPLOAD_SIZE_BYTES: parseInt(process.env.MAX_UPLOAD_SIZE_BYTES || '26214400', 10), // 25 MB
   UPLOAD_DIR: path.join(__dirname, '..', 'uploads'),
   STORAGE_DIR: path.join(__dirname, '..', 'storage'),
@@ -177,5 +248,6 @@ module.exports = {
     maxRequests: parseInt(process.env.RATE_LIMIT_MAX || '300', 10)
   },
 
-  validateProductionConfig
+  validateProductionConfig,
+  validateStagingConfig
 };

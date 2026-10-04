@@ -30,6 +30,9 @@ out/
 .env
 .env.*
 !.env.example
+!production.env.template
+!staging.env.template
+!*.env.template
 *.pem
 *.key
 *.cert
