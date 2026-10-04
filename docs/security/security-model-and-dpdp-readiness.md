@@ -95,19 +95,21 @@ flowchart LR
     * If a matter is in active court litigation (with an active CNR number), records must be retained under Section 63 of the BSA 2023 and the Limitation Act to prevent tampering with judicial evidence.
     * If a matter was never filed or is closed, personal documents and narratives are permanently purged from S3 and PostgreSQL within **30 days**.
 
-### 2.3. Data Protection Officer (DPO) & 72-Hour Breach Notification Protocol
-* In compliance with Section 8(6) of DPDP Act 2023 and CERT-In directions:
-  * Any detected unauthorized access or data exposure triggers an automated P1 incident ticket.
-  * The Data Protection Officer notifies the **Data Protection Board of India (DPBI)** and all affected Data Principals within **72 hours** with:
-    1. Nature and scale of the personal data breach.
-    2. Likely consequences of the breach.
-    3. Remedial measures taken and guidance to affected individuals.
+### 2.3. Incident Response & Proactive 72-Hour Breach Escalation Readiness Pipeline
+* **Regulatory Classification:**
+  * *Currently Effective:* CERT-In directions for cybersecurity incident logging (180 days) and incident reporting for specified cyber emergencies.
+  * *Pending Operationalization:* Substantive procedural rules under Section 8(6) of the DPDP Act 2023 (notifying the Data Protection Board of India) are pending Central Government gazette notification and Board constitution.
+  * *Technical Readiness Control:* LegalConnect proactively deploys an automated P1 security incident detection and telemetry pipeline. In the event of confirmed personal data compromise, the system generates automated alerts to the internal Data Protection Officer and affected Data Principals within 72 hours, ensuring operational compliance the moment DPDP rules become operative.
 
 ---
 
-## 3. Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63 Evidence Vault
+## 3. Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63 Evidence Preservation Facility
 
-The evidentiary core of LegalConnect is designed to produce **court-admissible secondary electronic evidence** under Section 63 of the BSA, 2023.
+The evidentiary core of LegalConnect is designed as a **technical evidence-preservation and draft certificate-generation facility** under Section 63 of the BSA, 2023.
+
+> [!CAUTION]
+> **JUDICIAL DETERMINATION OF ADMISSIBILITY:**
+> LegalConnect provides tools for SHA-256 cryptographic hashing, chain-of-custody logging, and draft certificate generation. **The platform does not guarantee that any certificate or file is automatically 'court-admissible.'** Under Indian evidence law (BSA Section 63, *Anvar P.V.*, *Arjun Panditrao Khotkar*), admissibility is a judicial determination made by the presiding court based on proof of lawful device custody, cross-examination, and absence of tampering.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -140,8 +142,8 @@ The evidentiary core of LegalConnect is designed to produce **court-admissible s
    * `upload_utc`
    * `uploader_ip`
 
-### 3.2. Automated Section 63 Schedule Certificate Generator
-With a single click in the Matter Workspace, the advocate can generate a court-admissible certificate formatted according to the **Schedule to BSA 2023**:
+### 3.2. Automated Draft Section 63 Schedule Certificate Generator
+With a single click in the Matter Workspace, the advocate can generate a draft certificate formatted according to the **Schedule to BSA 2023**:
 
 ```
                               CERTIFICATE UNDER SECTION 63 OF
@@ -169,7 +171,11 @@ I, Authorized System Custodian for CalmStacks LegalConnect Platform, do hereby c
    File Size: 1,845,210 bytes
    Verification URL: https://verify.legalconnect.in/cert/8f4a2e9b0c7d41f2
 
+Notice: This draft certificate incorporates platform hash metadata. Final admissibility
+remains subject to judicial evaluation by the presiding trial court under BSA Section 63.
+
 Signed and Certified on this 4th day of October, 2026 at Bengaluru.
 ```
 
-This certificate satisfies all legal requirements laid down in BSA Section 63 and Supreme Court precedents, providing immediate evidentiary standing for trial court proceedings.
+This draft certificate provides litigating counsel with the standardized technical metadata and SHA-256 digital fingerprint prescribed by the Schedule to BSA 2023, streamlining preparation while preserving judicial discretion.
+

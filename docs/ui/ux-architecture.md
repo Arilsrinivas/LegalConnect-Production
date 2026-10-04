@@ -136,7 +136,7 @@ Legal systems are intimidating, stressful, and shrouded in archaic jargon. Legal
     * Monospace SHA-256 Hash Digest (copyable with one click).
     * Verification status badge ("Integrity Verified").
     * Action button: "Generate BSA 63 Certificate".
-  * **BSA Certificate Modal:** Previews court-ready Schedule Part A & Part B PDF with embedded verification QR code.
+  * **BSA Certificate Modal:** Previews draft Schedule Part A & Part B PDF certificate with embedded verification QR code and statutory admissibility notice.
 
 ### Screen 7: Transparent UPI Platform Tech Fee Checkout
 * **Route:** `/matters/[id]/checkout`

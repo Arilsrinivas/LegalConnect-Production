@@ -17,7 +17,7 @@ LegalConnect transforms the Indian legal experience from an opaque, stressful co
 2. **A fact-based, Bar Council of India (BCI) Rule 36-compliant advocate matching layer** free of touting, paid rankings, or commercial lead-selling.
 3. **A persistent CaseGraph engine** that models the real-world topology of a legal matter across parties, claims, statutory ingredients, evidence, deadlines, and court events.
 4. **An evidence-grounded Case Solver** that synthesizes statutory grounds, limitation periods, and procedural strategies strictly grounded in authoritative sources (India Code, e-SCR, High Court repositories).
-5. **A secure Matter Workspace & Evidence Vault** that guarantees cryptographic chain of custody and automated **Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63** electronic evidence certificates.
+5. **A secure Matter Workspace & Evidence Vault** providing cryptographic SHA-256 hash preservation, audit chain-of-custody logging, and draft certificate generation under **Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63** (legal sufficiency and final admissibility subject to judicial determination).
 
 ### 1.2. The Core Problem
 When a citizen, employee, or SME in India faces a legal problem, they encounter six severe friction points:
@@ -249,17 +249,18 @@ Scenario: User uploads employment contract PDF
   And binds the document to the corresponding EvidenceNode in the CaseGraph
 ```
 
-#### User Story 5.2: Automated BSA 2023 Section 63 Electronic Evidence Certificate
-> *As an advocate filing electronic records in court, I want to generate a compliant Bharatiya Sakshya Adhiniyam Section 63 certificate with one click.*
+#### User Story 5.2: Automated BSA 2023 Section 63 Electronic Evidence Certificate Facility
+> *As an advocate filing electronic records in court, I want to generate a structured draft Bharatiya Sakshya Adhiniyam Section 63 certificate pre-populated with system hash and custody metadata for professional review.*
 
 ```gherkin
-Scenario: Advocate generates court-admissible Section 63 certificate
+Scenario: Advocate generates draft BSA Section 63 electronic record certificate
   Given an evidence document with verified SHA-256 hash in the matter vault
-  When the advocate clicks "Generate BSA Section 63 Certificate"
-  Then the platform generates a PDF following the prescribed Schedule of BSA 2023:
-    * Part A: Declaration of Custody and Device Details by the litigant
+  When the advocate clicks "Generate Draft BSA Section 63 Certificate"
+  Then the platform generates a draft PDF following the prescribed Schedule of BSA 2023:
+    * Part A: Template declaration of Custody and Device Details for litigant review
     * Part B: Technical Custodian Declaration with exact SHA-256 hash, algorithm used, and server audit log
   And the generated certificate is stamped with an immutable verification QR code and verification URL
+  And the document displays a prominent legal notice: "Admissibility is subject to judicial determination by the presiding court under BSA Section 63."
 ```
 
 #### User Story 5.3: Automated eCourts CNR Case Tracking
@@ -326,8 +327,8 @@ Scenario: Litigant completes UPI technology fee payment
 | Dimension | Requirement Specification |
 | :--- | :--- |
 | **Security & Privacy** | End-to-end TLS 1.3 in transit; AES-256-GCM encryption at rest; envelope encryption for matter documents with tenant-level KMS isolation; zero unauthenticated access to matter vaults. |
-| **DPDP Compliance** | Multilingual standalone consent collection; immutable audit logging; 72-hour automated incident notification pipeline; self-service data erasure within 30 days of request. |
-| **Evidence Admissibility** | SHA-256 hash generation on upload; zero byte alteration; automated BSA 2023 Section 63 Part A & Part B certificate generation. |
+| **DPDP Compliance** | Multilingual standalone consent collection; immutable audit logging; proactive 72-hour incident escalation readiness pipeline; self-service data erasure within 30 days of request. |
+| **Evidence Preservation Facility** | SHA-256 hash generation on upload; zero byte alteration; draft BSA 2023 Section 63 Part A & Part B certificate generation (admissibility subject to judicial determination). |
 | **Performance Latency** | Intake classification $\le 2,500\text{ ms}$; Case Solver reasoning dossier $\le 4,000\text{ ms}$; CNR case status query $\le 2,000\text{ ms}$; File upload hashing $\le 500\text{ ms}$ for 10MB payload. |
 | **Responsive Standards** | Gate BV Real-Browser Verification: 0 uncaught console errors; full responsive fidelity across Desktop ($1280 \times 800$), Tablet ($768 \times 1024$), and Mobile ($375 \times 667$); zero unwanted horizontal overflow. |
 | **Accessibility** | WCAG 2.1 Level AA compliance; minimum 4.5:1 color contrast; screen-reader accessible form labels; full keyboard navigation. |

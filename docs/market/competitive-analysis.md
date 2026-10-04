@@ -175,5 +175,5 @@ LegalConnect's long-term defensibility rests on four compounding moats:
    * Advocates pay a fixed SaaS fee for practice tools.
    * Clients pay a transparent technology fee (₹99+) for digital intake, cloud infrastructure, and document security.
    * Zero commission on advocate professional fees; zero touting; zero subjective star-ratings.
-3. **Evidence Integrity Moat:** LegalConnect is the first consumer/SME platform in India to natively integrate the new **Bharatiya Sakshya Adhiniyam, 2023 Section 63** cryptographic chain of custody, transforming every uploaded document into court-admissible evidence.
+3. **Evidence Integrity Moat:** LegalConnect is the first consumer/SME platform in India to natively integrate the new **Bharatiya Sakshya Adhiniyam, 2023 Section 63** cryptographic chain of custody, providing a standardized evidence preservation and draft certificate facility (final admissibility reserved to the presiding court).
 4. **Local Network Density Wedge:** Beginning with high-frequency matters in Bengaluru (employment disputes, landlord-tenant, consumer forum claims, RERA complaints, summary debt notices), LegalConnect establishes hyper-local advocate supply density, deep familiarity with local trial courts, and bilingual Kannada/English intake before expanding across India.

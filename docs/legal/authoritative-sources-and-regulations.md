@@ -43,11 +43,14 @@ LegalConnect enforces a strict **Zero-Hallucination & Authoritative-Only** infor
 ### 1.2. Case Law Repositories: e-SCR & High Court Repositories
 * **Electronic Supreme Court Reports (e-SCR):** Official digital publication of the Supreme Court of India reports.
 * **Neutral Citation Standard:** Utilizes the Supreme Court's official neutral citation format introduced in 2023 (e.g., `2024 INSC 582`), eliminating ambiguity across private law reporters (SCC, AIR, DLT).
-* **High Court Judgment Repositories:** Direct ingestion from High Court judgment search portals (including Karnataka High Court `karnatakahihecourt.kar.nic.in` and Delhi High Court).
+* **High Court Judgment Portals:** Ingestion from official High Court judgment repositories (including Karnataka High Court and Delhi High Court).
 * **Authority Hierarchy Rules:**
   1. Supreme Court Constitutional Bench (5+ judges) > Supreme Court Division Bench (2-3 judges) > High Court Full Bench > High Court Single Judge.
   2. High Court precedents bind trial courts within the respective State jurisdiction (e.g., Karnataka High Court binds Bengaluru District Courts).
   3. Overruled precedents are tracked via a negative citation graph to prevent outdated citations.
+* **Judicial Record Boundary (Strict Legal Limitation):**
+  > [!IMPORTANT]
+  > Digital portal pages, cached query results, third-party legal databases, and AI-generated summaries are **technological workflow representations** and are **NOT legally equivalent to the underlying judicial/legal record**. The definitive legal record remains the certified copy issued by the respective Court Registry or the signed order in the judicial file. LegalConnect mirrors public official records strictly for workflow preparation and case tracking.
 
 ### 1.3. Court Registry & Case Tracking: eCourts Services & NJDG
 * **CNR (Case Number Record) Architecture:** Every matter filed in Indian District and Taluka courts under the eCourts Mission Mode Project carries an immutable 16-character alphanumeric identifier:
@@ -57,32 +60,23 @@ LegalConnect enforces a strict **Zero-Hallucination & Authoritative-Only** infor
   * Characters 5–6: Court Establishment / Complex Code (e.g., `01` for City Civil Court)
   * Characters 7–12: 6-digit filing registration serial number
   * Characters 13–16: 4-digit filing year
-* **Programmatic Integration:** LegalConnect ingests case status, causelists, next hearing dates, and interim order PDFs via validated eCourts API gateways and CNR lookups with explicit user/advocate consent.
-
-### 1.4. Advocate Credential Verification: Bar Councils
-* **State Bar Councils (e.g., Karnataka State Bar Council - KSBC):**
-  * Advocates provide their State Bar Enrolment Number (e.g., `KAR/1420/2018`).
-  * LegalConnect verifies:
-    1. Active standing with the State Bar Council.
-    2. Date of enrolment (determining years of standing).
-    3. Bar Council of India Certificate of Practice (AIBE verification).
-  * **Strict Factual Display:** Only verified facts are displayed on the platform. Subjective endorsements, commercial badges, or pay-to-promote tags are strictly prohibited.
+* **Programmatic Integration & Limitations:** LegalConnect ingests case status, causelists, next hearing dates, and interim order PDFs via validated eCourts gateways and CNR lookups with explicit user/advocate consent. These entries represent informational mirrors assisting workflow tracking; they do not replace formal court summons service or certified court records.
 
 ---
 
 ## 2. Regulatory Constraints & Legal Frameworks
 
-LegalConnect is designed from first principles to be the most legally defensible, regulatory-compliant legal-tech architecture in India.
+LegalConnect is designed from first principles to be legally defensible, regulatory-compliant, and strictly truthful regarding statutory standing.
 
 ```
 +---------------------------------------------------------------------------------------------------+
 |                                 REGULATORY COMPLIANCE FRAMEWORK                                   |
 +-------------------+--------------------+--------------------+--------------------+----------------+
 |  1. BCI RULE 36   | 2. DPDP ACT 2023   | 3. BSA 2023 SEC 63 | 4. IT ACT SEC 79   | 5. DISCLAIMER  |
-|  & ADVOCATES ACT  | & DPDP RULES 2025  | (ELECTRONIC EV.)   | (SAFE HARBOR)      | & NO-GOV CLAIM |
+|  & ADVOCATES ACT  | & RULES READINESS  | (EVIDENCE FACILITY)| (SAFE HARBOR)      | & NO-GOV CLAIM |
 |  - Pure SaaS      | - Consent Manager  | - SHA-256 Digest   | - Due Diligence    | - Not a Govt   |
-|  - No Fee Split   | - DPO & Rights     | - Dual Certificate | - Grievance Officer|   Affiliate    |
-|  - Factual Only   | - 72h Breach Alert | - Audit Chain      | - Takedown Engine  | - Not Advocate |
+|  - No Fee Split   | - DPO Readiness    | - Draft Schedule   | - Grievance Officer|   Affiliate    |
+|  - Factual Only   | - Tech Breach Alert| - Custody Logging  | - Takedown Engine  | - Not Certified|
 +-------------------+--------------------+--------------------+--------------------+----------------+
 ```
 
@@ -115,56 +109,59 @@ The **2008 Amendment to Rule 36** created an explicit exception: Advocates may f
    * **0** Sponsored search listings
    * **0** "Top Advocate" or "Best Lawyer" badges
    * **100%** Factual filters: Court jurisdiction, practice area, years of standing, languages spoken, verified bar enrolment.
+5. **No Regulatory Certification Overclaim:** LegalConnect does NOT claim government approval, court endorsement, or Bar Council certification. It operates independently as an enterprise practice management software platform.
 
 ---
 
-### 2.2. Digital Personal Data Protection (DPDP) Act, 2023 & DPDP Rules 2025
+### 2.2. Digital Personal Data Protection (DPDP) Regulatory Analysis & Readiness
 
-Legal documents contain the most sensitive personal data imaginable: medical records, financial statements, family disputes, FIR copies, and employment contracts. LegalConnect is built as a **Privacy-First Data Fiduciary**:
+To maintain absolute legal accuracy, LegalConnect explicitly differentiates between **currently effective legal requirements**, **future statutory obligations**, and **internal technical readiness controls**:
 
-1. **Multilingual Consent Notices (Section 5 & 6):**
+| Category | Statutory Provision / Mechanism | Operative Status (Oct 2026) | LegalConnect Implementation |
+| :--- | :--- | :--- | :--- |
+| **Currently Effective Requirement** | Constitutional Right to Privacy (*Puttaswamy*), IT Act 2000 Section 43A, SPDI Rules 2011 | **IN FORCE** | End-to-end encryption, strict access control, purpose-bound collection, comprehensive privacy policy. |
+| **Currently Effective Requirement** | CERT-In Directions (Cybersecurity Directions 2022) | **IN FORCE** | Logging of system events for 180 days, secure NTP synchronization, security incident escalation runbooks. |
+| **Future / Not Yet Operative Requirement** | DPDP Act 2023 Substantive Rules (e.g., mandated 72-hour breach reporting window to Data Protection Board of India) | **PENDING NOTIFICATION / OPERATIONALIZATION** | Pending Central Government gazette notification of specific DPDP Rules and full operationalization of the Data Protection Board of India (DPBI). |
+| **Technical Readiness Control** | Proactive 72-Hour Breach Alerting & Incident Telemetry | **INTERNAL CONTROL** | Automated incident classification pipeline capable of alerting designated response leads and affected users within 72 hours, ensuring day-one readiness upon rule notification. |
+| **Legal / Business Action** | Appointment of Grievance Officer / DPO Contact, Data Minimization Audit | **OPERATIONAL** | Dedicated Grievance Officer published on website; self-service Data Principal request portal; data minimization at intake. |
+
+#### Specific Privacy Implementations:
+1. **Multilingual Consent Notices (Section 5 & 6 Framework):**
    * Before any document is uploaded or case intake is submitted, the user is presented with a clear, standalone consent notice in their chosen language (English, Kannada, Hindi).
-   * Notice explicitly specifies:
-     * Specific personal data collected (identity, contact details, dispute narrative, documents).
-     * Exact purpose of processing (matter structuring, advocate matching, evidence hashing).
-     * Advocate access authorization (only the specifically chosen advocate can view unredacted documents).
-     * Right to withdraw consent and right to grievance redressal.
-2. **Data Minimization & Purpose Limitation:**
+   * Notice explicitly specifies personal data collected, specific processing purposes (intake structuring, advocate matching, evidence hashing), and access authorization.
+2. **Data Minimization & Selective Disclosure:**
    * Documents uploaded during initial intake are stored in a client-private vault.
-   * Advocates browsing potential matters see only anonymized, structured issue summaries. Full unredacted files are decrypted and shared **only upon mutual engagement**.
-3. **Data Principal Rights Portal (Section 11, 12, 13):**
-   * Users have self-service tools to:
-     * Access a summary of their personal data and processing activities.
-     * Correct, complete, or update personal information.
-     * Request complete erasure of matters and documents (subject to statutory record retention rules for legal proceedings).
-4. **Data Protection Officer (DPO) & 72-Hour Breach Notification:**
-   * An appointed Grievance / Data Protection Officer contact is permanently displayed on every page.
-   * Automated security triggers notify the Data Protection Board of India (DPBI) and affected Data Principals within **72 hours** in the event of any security breach.
+   * Prospective advocates browsing matters see only anonymized, structured issue summaries. Full unredacted files are decrypted and shared **only upon mutual engagement**.
+3. **Data Principal Rights Portal (Section 11, 12, 13 Framework):**
+   * Users have self-service tools to access summaries of personal data, correct inaccurate details, and request complete erasure (subject to statutory litigation record retention duties).
 
 ---
 
-### 2.3. Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63 (Electronic Evidence)
+### 2.3. Bharatiya Sakshya Adhiniyam (BSA), 2023 Section 63 (Electronic Evidence Preservation Facility)
 
-Effective **July 1, 2024**, the Bharatiya Sakshya Adhiniyam replaced the Indian Evidence Act, 1872. Section 63 of BSA replaced Section 65B regarding the admissibility of secondary electronic evidence (printouts, digital files, WhatsApp screenshots, email exports, voice recordings):
+Effective **July 1, 2024**, the Bharatiya Sakshya Adhiniyam replaced the Indian Evidence Act, 1872. Section 63 replaced Section 65B regarding secondary electronic evidence.
 
-#### Key Statutory Mandates of BSA Section 63:
-1. **Mandatory Hash Value:** Section 63 explicitly mandates cryptographic hash values (SHA-256) as the verifiable digital fingerprint of electronic records.
+#### Statutory Framework of BSA Section 63:
+1. **Cryptographic Hash Value:** Section 63 requires cryptographic hash values (e.g., SHA-256) to establish the integrity of electronic records.
 2. **Dual-Signatory Certificate Format (The Schedule):**
    * **Part A:** Certificate by the person owning, possessing, or operating the device from which the electronic record was generated/captured.
-   * **Part B:** Certificate by an authorized technical expert / system custodian verifying system integrity, lack of tampering, and hash accuracy.
-3. **Chain of Custody:** The electronic record must be accompanied by an immutable audit trail showing that the computing device operated properly throughout the custody period.
+   * **Part B:** Certificate by an authorized technical expert / system custodian verifying system integrity and hash accuracy.
+3. **Chain of Custody:** The electronic record must be accompanied by an audit trail demonstrating system reliability.
 
-#### LegalConnect's Native BSA Section 63 Evidence Engine:
-* **Immediate Cryptographic Digest:** Upon upload of any document or digital asset, LegalConnect generates:
-  * SHA-256 checksum (256-bit hexadecimal string)
-  * File size in bytes
-  * ISO 8601 UTC timestamp
-  * Original file MIME type and uploaded client IP
-* **Immutable Audit Ledger:** All subsequent actions (view, download, share with advocate, export) are logged in an append-only cryptographic ledger.
-* **Automated Certificate Generation:** With one click, the platform generates a court-ready **Schedule Part A & Part B Electronic Evidence Certificate**, pre-populated with:
-  * Litigant's declaration (Part A)
-  * System Custodian & Cryptographic Hash attestation (Part B)
-  * Exact SHA-256 fingerprint ready for filing in City Civil Courts, High Courts, or Magistrates.
+#### Technical Evidence-Preservation Facility (Strict Admissibility Disclaimer):
+> [!CAUTION]
+> **NO AUTOMATIC ADMISSIBILITY GUARANTEE:**
+> LegalConnect provides an **evidence-preservation and certificate-generation technical facility**. It calculates SHA-256 hashes upon file upload, maintains an immutable access ledger, and formats draft Schedule certificates (Part A & Part B). 
+> **LegalConnect DOES NOT and CANNOT guarantee that any generated certificate or electronic file will be ruled 'court-admissible' by a judicial forum.** Under Section 63 of BSA 2023 and binding Supreme Court precedents (*Anvar P.V.*, *Arjun Panditrao Khotkar*), the legal admissibility and evidentiary weight of secondary electronic evidence is a judicial determination made exclusively by the presiding judge or magistrate based on:
+> 1. The lawful possession, custody, and credibility of the device owner (Part A declarant).
+> 2. Direct oral examination, cross-examination, and absence of physical tampering.
+> 3. Strict fulfillment of the conditions laid down in Section 63(2) and Section 63(4).
+> 4. Relevance and competence of the evidence to the specific issues framed in the lawsuit.
+
+#### Platform Capabilities:
+* **Immediate Cryptographic Digest:** Generates SHA-256 checksum (256-bit hexadecimal string), file byte size, and UTC timestamp on upload.
+* **Audit Chain of Custody:** Logs all access and downloads in an append-only audit ledger.
+* **Draft Schedule Certificate Generation:** Pre-populates Part A (for client review and signature) and Part B (attesting to platform storage integrity and hash digest) for the litigating advocate's professional evaluation and filing.
 
 ---
 

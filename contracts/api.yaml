@@ -366,7 +366,7 @@ paths:
               $ref: '#/components/schemas/BsaCertificateRequest'
       responses:
         '201':
-          description: Court-ready Section 63 PDF certificate generated
+          description: Draft Section 63 PDF certificate generated with platform hash metadata (admissibility subject to judicial determination)
           content:
             application/json:
               schema:

@@ -125,7 +125,7 @@ sequenceDiagram
     Web->>Vault: POST /api/v1/evidence/{documentId}/certificate
     Vault->>Vault: Synthesize Schedule Part A (Litigant Custody) + Part B (System Custodian)
     Vault->>DB: INSERT into bsa_certificates with verification hash
-    Vault-->>Web: Returns court-ready PDF with verification QR code & SHA-256 fingerprint
+    Vault-->>Web: Returns draft Section 63 PDF certificate with verification QR code & SHA-256 fingerprint
 ```
 
 ### 3.3. Case Solver Grounded Reasoning Pipeline
