@@ -263,6 +263,24 @@ async function runDeploymentConfigTests() {
     assert.ok(content.includes('nginx.staging.conf'), 'Must mount nginx.staging.conf');
   });
 
+  test('Compose: MinIO image uses verified pinned pullable release across staging and production', () => {
+    const prodContent = fs.readFileSync(prodComposePath, 'utf8');
+    const stagingContent = fs.readFileSync(stagingComposePath, 'utf8');
+    
+    // Prohibit unpullable tag
+    assert.strictEqual(prodContent.includes('RELEASE.2024-03-30T09-41-56Z'), false, 'Obsolete unpullable MinIO tag must be removed from production');
+    assert.strictEqual(stagingContent.includes('RELEASE.2024-03-30T09-41-56Z'), false, 'Obsolete unpullable MinIO tag must be removed from staging');
+    
+    // Prohibit unpinned latest
+    assert.strictEqual(prodContent.includes('minio:latest'), false, 'Unpinned latest MinIO tag is prohibited in production');
+    assert.strictEqual(stagingContent.includes('minio:latest'), false, 'Unpinned latest MinIO tag is prohibited in staging');
+
+    // Assert pinned pullable release
+    const expectedImage = 'rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z';
+    assert.ok(prodContent.includes(expectedImage), 'Production compose must use pinned pullable MinIO release');
+    assert.ok(stagingContent.includes(expectedImage), 'Staging compose must use pinned pullable MinIO release');
+  });
+
   console.log('\n[Suite 5: Nginx Configuration Reconciliation]');
 
   const prodNginxPath = path.join(__dirname, '..', '..', 'nginx', 'nginx.conf');

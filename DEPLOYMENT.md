@@ -210,12 +210,13 @@ All production and staging configuration parameters are documented below. **No s
 ## 6. Object Storage & Evidence Vault Verification
 
 LegalConnect implements an S3-compatible private object storage abstraction:
-1. **Private by Default**: Buckets and objects are never made public.
-2. **Streaming SHA-256 Hashing**: Every document is cryptographically fingerprinted upon receipt; the digest is recorded in `document_hashes` and integrated into the CaseGraph.
-3. **Anti-Polyglot & Anti-Executable Defenses**: Magic bytes inspection rejects PE executables (`MZ`), Linux ELF (`.ELF`), shell scripts (`#!/bin`), and PHP scripts disguised as PDFs or images.
-4. **Ephemeral Signed Access**: Direct access is gated by HMAC-SHA256 tokens expiring in 15 minutes (`/evidence/:id/download?token=...`).
-5. **Soft-Delete Lifecycle**: Deletion under DPDP Act Section 12 soft-deletes the record, returns HTTP 410 Gone on subsequent access, and maintains an immutable audit trail.
-6. **Dual Resilience**: In live deployments, files are uploaded to S3/MinIO via pure Node.js AWS SigV4 REST client; an offline/hybrid local mirror ensures resilience if the object store is temporarily unreachable.
+1. **Container Image Pinned Specification**: Staging and containerized deployments use `rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z` (SHA-256 digest `sha256:e8dc751a74e9d353b86f18bbf227de1aa327bedb9102c0d202467c4e7e0a4f90`). This is an official bit-for-bit mirrored release of upstream MinIO community edition maintained by SUSE/Rancher that resolves Docker Hub public pull access restrictions and upstream tag deprecation, preserving 100% S3 REST API, CLI syntax, and storage semantics.
+2. **Private by Default**: Buckets and objects are never made public.
+3. **Streaming SHA-256 Hashing**: Every document is cryptographically fingerprinted upon receipt; the digest is recorded in `document_hashes` and integrated into the CaseGraph.
+4. **Anti-Polyglot & Anti-Executable Defenses**: Magic bytes inspection rejects PE executables (`MZ`), Linux ELF (`.ELF`), shell scripts (`#!/bin`), and PHP scripts disguised as PDFs or images.
+5. **Ephemeral Signed Access**: Direct access is gated by HMAC-SHA256 tokens expiring in 15 minutes (`/evidence/:id/download?token=...`).
+6. **Soft-Delete Lifecycle**: Deletion under DPDP Act Section 12 soft-deletes the record, returns HTTP 410 Gone on subsequent access, and maintains an immutable audit trail.
+7. **Dual Resilience**: In live deployments, files are uploaded to S3/MinIO via pure Node.js AWS SigV4 REST client; an offline/hybrid local mirror ensures resilience if the object store is temporarily unreachable.
 
 ---
 
