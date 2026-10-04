@@ -14,13 +14,39 @@ let globalDb = null;
 async function getDatabase() {
   if (globalDb) return globalDb;
 
+  if (config.isProduction && !config.DATABASE_URL) {
+    throw new Error(
+      'FATAL: In production environment, remote PostgreSQL connection string (DATABASE_URL) is strictly mandatory. Accidental PGlite embedded database fallback is disabled.'
+    );
+  }
+
   if (config.DATABASE_URL) {
-    const pool = new Pool({ connectionString: config.DATABASE_URL });
+    const pool = new Pool({
+      connectionString: config.DATABASE_URL,
+      max: 20,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000
+    });
     globalDb = {
       type: 'external_pg',
+      pool,
       query: (sql, params) => pool.query(sql, params),
       exec: (sql) => pool.query(sql),
-      close: () => pool.end()
+      close: () => pool.end(),
+      withTransaction: async (callback, isolationLevel = 'READ COMMITTED') => {
+        const client = await pool.connect();
+        try {
+          await client.query(`BEGIN TRANSACTION ISOLATION LEVEL ${isolationLevel};`);
+          const result = await callback(client);
+          await client.query('COMMIT;');
+          return result;
+        } catch (err) {
+          await client.query('ROLLBACK;');
+          throw err;
+        } finally {
+          client.release();
+        }
+      }
     };
   } else {
     fs.mkdirSync(config.PG_DATA_DIR, { recursive: true });
@@ -29,7 +55,18 @@ async function getDatabase() {
       type: 'pglite_embedded',
       query: (sql, params) => pglite.query(sql, params),
       exec: (sql) => pglite.exec(sql),
-      close: () => pglite.close()
+      close: () => pglite.close(),
+      withTransaction: async (callback, isolationLevel = 'READ COMMITTED') => {
+        await pglite.exec(`BEGIN TRANSACTION ISOLATION LEVEL ${isolationLevel};`);
+        try {
+          const result = await callback(pglite);
+          await pglite.exec('COMMIT;');
+          return result;
+        } catch (err) {
+          await pglite.exec('ROLLBACK;');
+          throw err;
+        }
+      }
     };
   }
 
@@ -120,6 +157,13 @@ async function ensureSchema(db) {
     );
   `;
   await db.exec(supplementalSql);
+
+  // Ensure evidence_documents soft-delete columns
+  await db.exec(`
+    ALTER TABLE evidence_documents ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
+    ALTER TABLE evidence_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+  `);
+
   await seedInitialData(db);
 }
 

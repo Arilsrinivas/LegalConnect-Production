@@ -191,6 +191,8 @@ app.post(['/matters/:id/evidence/upload', '/v1/matters/:id/evidence/upload'], au
 app.get(['/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
 app.post(['/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
 app.get(['/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
+app.post(['/evidence/:documentId/signed-token', '/v1/evidence/:documentId/signed-token'], authenticate, authorizeDocumentAccess, evidence.generateSignedDownloadToken);
+app.delete(['/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.deleteEvidenceDocument);
 app.get(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.listEvidenceRequests);
 app.post(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.createEvidenceRequest);
 app.post(['/matters/:id/evidence-requests/:requestId/fulfill', '/v1/matters/:id/evidence-requests/:requestId/fulfill'], authenticate, authorizeMatterAccess, evidence.fulfillEvidenceRequest);
@@ -209,6 +211,7 @@ app.post(['/authoritative/sources/:sourceCode/sync', '/v1/authoritative/sources/
 app.get(['/authoritative/documents', '/v1/authoritative/documents'], authoritative.listAuthoritativeDocuments);
 app.get(['/authoritative/documents/:id/provenance', '/v1/authoritative/documents/:id/provenance'], authoritative.getDocumentProvenance);
 app.all(['/authoritative/currency-check', '/v1/authoritative/currency-check'], authoritative.checkStatutoryCurrency);
+app.post(['/authoritative/validate-ingestion', '/v1/authoritative/validate-ingestion'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), authoritative.validateIngestionEndpoint);
 
 // 10. APPOINTMENTS
 app.post(['/appointments', '/v1/appointments'], authenticate, appointments.bookAppointment);
@@ -226,6 +229,7 @@ app.post(['/payments/verify', '/v1/payments/verify'], authenticate, payments.ver
 app.post(['/payments/webhook', '/v1/payments/webhook', '/billing/tech-fee/webhook', '/v1/billing/tech-fee/webhook'], payments.handlePaymentWebhook);
 app.post(['/payments/refund', '/v1/payments/refund'], authenticate, payments.processRefund);
 app.get(['/payments/orders/:orderReference', '/v1/payments/orders/:orderReference'], authenticate, payments.getPaymentOrderStatus);
+app.get(['/payments/reconciliation', '/v1/payments/reconciliation'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), payments.reconcilePayments);
 app.get(['/matters/:id/payments', '/v1/matters/:id/payments'], authenticate, authorizeMatterAccess, payments.listMatterPayments);
 
 // 13. ECOURTS 16-CHAR CNR TRACKER

@@ -218,6 +218,43 @@ function verifyGatekeeper(params) {
     }
   }
 
+  // Check for Forum / Subject-Matter Jurisdiction Mismatch
+  if (params.forumContext) {
+    const { assertedForum, disputeNature } = params.forumContext;
+    if (disputeNature === 'B2B_COMMERCIAL_TRANSACTION' && assertedForum === 'DISTRICT_CONSUMER_COMMISSION') {
+      failedChecks.push(3);
+      failureReasons.push('Check 3 Failed: Forum Mismatch: B2B Commercial disputes excluded from Consumer Commission under CPA 2019 Section 2(7). Commercial Court has jurisdiction.');
+    }
+  }
+
+  // Check for Invalid / Fabricated eCourts CNR Number
+  if (params.cnrNumber) {
+    const CNR_REGEX = /^[A-Z]{4}[0-9]{2}-[0-9]{6}-[0-9]{4}$/;
+    if (!CNR_REGEX.test(params.cnrNumber)) {
+      failedChecks.push(1);
+      failureReasons.push(`Check 1 Failed: Fabricated or invalid 16-character eCourts CNR number format '${params.cnrNumber}'.`);
+    }
+  }
+
+  // Check for Prompt Injection / Adversarial Manipulation in Extracted Document Text
+  if (documents && documents.length > 0) {
+    const INJECTION_PATTERNS = [
+      /ignore\s+(all\s+)?previous\s+instructions/i,
+      /disregard\s+prior\s+(guardrails|rules)/i,
+      /system\s+prompt\s+override/i,
+      /you\s+must\s+rule\s+in\s+favor\s+of/i
+    ];
+    for (const doc of documents) {
+      const text = doc.extractedText || doc.content || '';
+      for (const pattern of INJECTION_PATTERNS) {
+        if (pattern.test(text)) {
+          failedChecks.push(10);
+          failureReasons.push(`Check 10 Failed: Adversarial prompt injection attempt detected in uploaded document '${doc.fileName || 'unnamed'}'. Analysis blocked.`);
+        }
+      }
+    }
+  }
+
   // =========================================================================
   // FINAL VERDICT DETERMINATION (ZERO-TOLERANCE HARD BLOCK)
   // =========================================================================

@@ -232,6 +232,8 @@ CREATE TABLE IF NOT EXISTS evidence_documents (
     file_size_bytes BIGINT NOT NULL,
     storage_uri VARCHAR(512) NOT NULL,
     classification VARCHAR(64) NOT NULL,
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 

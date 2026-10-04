@@ -36,6 +36,17 @@ async function authenticate(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      // Ephemeral signed download token support (e.g. for pre-signed private document URLs)
+      if (req.query && req.query.token) {
+        const storageService = require('./storage');
+        const valid = storageService.verifySignedDownloadToken(req.query.token);
+        if (!valid) {
+          return res.status(403).json({ code: 'EXPIRED_OR_INVALID_TOKEN', message: 'Signed download access token is invalid or expired.' });
+        }
+        req.isEphemeralToken = true;
+        req.user = { id: 'ephemeral', role: 'EPHEMERAL_DOWNLOAD' };
+        return next();
+      }
       return res.status(401).json({ code: 'UNAUTHORIZED', message: 'Missing or malformed Authorization header' });
     }
     const token = authHeader.split(' ')[1];
@@ -113,6 +124,9 @@ async function authorizeMatterAccess(req, res, next) {
 // Strict Anti-IDOR Authorization for Evidence Document Access
 async function authorizeDocumentAccess(req, res, next) {
   try {
+    if (req.isEphemeralToken) {
+      return next();
+    }
     const documentId = req.params.documentId || req.params.id;
     if (!documentId) return next();
 

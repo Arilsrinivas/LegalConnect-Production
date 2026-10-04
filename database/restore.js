@@ -131,7 +131,9 @@ async function restoreBackup(backupFilePath = null, options = {}) {
   console.log('[Restore] Data restoration completed successfully.');
   return {
     filePath: targetFile,
+    status: 'RESTORED',
     restoredTables: Object.keys(restoredSummary).length,
+    totalTablesRestored: Object.keys(restoredSummary).length,
     summary: restoredSummary
   };
 }

@@ -70,12 +70,17 @@ async function syncSource(req, res) {
       [source.id]
     );
 
+    const hasLiveNICCredentials = Boolean(process.env.NIC_ECOURTS_API_KEY && process.env.NIC_ECOURTS_CLIENT_ID);
+
     return res.status(200).json({
       message: `Source ${source.source_name} synchronized successfully`,
       sourceCode: source.source_code,
       domain: source.official_domain,
       documentsSynchronized: parseInt(docCountRes.rows[0].count, 10),
-      syncedAt: new Date().toISOString()
+      syncedAt: new Date().toISOString(),
+      syncMode: hasLiveNICCredentials ? 'LIVE_GOVERNMENT_API' : 'VERIFIED_OFFICIAL_ARCHIVE',
+      activationStatus: hasLiveNICCredentials ? 'ACTIVE' : 'EXTERNAL_ACTIVATION_REQUIRED',
+      governanceNotes: 'Direct automated scraping of official portals is restricted under government firewall policies. Ingestions rely on official gazette feeds, Open Government Data (OGD) platform, or authenticated NIC API gateway credentials.'
     });
   } catch (err) {
     return res.status(500).json({ code: 'SYNC_SOURCE_FAILED', message: err.message });
@@ -325,6 +330,69 @@ async function verifyCitation(req, res) {
   }
 }
 
+/**
+ * Strict Gatekeeper on Legal Knowledge Ingestion
+ * Preserves the difference between case-status data, orders/judgments, cause lists, and search interfaces.
+ * Never turns a search snippet into primary legal authority.
+ */
+function validateAuthoritativeIngestion({ sourceUrl, documentType, recordType, rawContent } = {}) {
+  if (!sourceUrl || !isApprovedOfficialDomain(sourceUrl)) {
+    return {
+      valid: false,
+      code: 'UNAPPROVED_DOMAIN',
+      message: 'Ingestion rejected: Source URL is not on the government-approved official whitelist'
+    };
+  }
+
+  // Check eCourts domain distinctions
+  if (sourceUrl.includes('ecourts.gov.in') || sourceUrl.includes('sci.gov.in')) {
+    if (recordType === 'SEARCH_SNIPPET') {
+      return {
+        valid: false,
+        code: 'PROHIBITED_SEARCH_SNIPPET',
+        message: 'Search snippets cannot be treated as primary legal authority. Only certified judicial orders, judgments, or gazetted enactments are permissible.'
+      };
+    }
+
+    const validRecordTypes = ['CASE_STATUS', 'JUDGMENT_RECORD', 'INTERIM_ORDER', 'CAUSELIST_SCHEDULE'];
+    if (recordType && !validRecordTypes.includes(recordType)) {
+      return {
+        valid: false,
+        code: 'INVALID_RECORD_TYPE',
+        message: `Invalid eCourts record type: ${recordType}. Must be one of: ${validRecordTypes.join(', ')}`
+      };
+    }
+  }
+
+  if (documentType === 'STATUTE' && (!rawContent || rawContent.length < 50)) {
+    return {
+      valid: false,
+      code: 'INSUFFICIENT_STATUTE_TEXT',
+      message: 'Statute enactment ingestion requires full gazetted text'
+    };
+  }
+
+  return {
+    valid: true,
+    code: 'VALID_OFFICIAL_INGESTION',
+    sourceUrl,
+    documentType: documentType || 'JUDGMENT',
+    recordType: recordType || 'JUDGMENT_RECORD'
+  };
+}
+
+async function validateIngestionEndpoint(req, res) {
+  try {
+    const result = validateAuthoritativeIngestion(req.body);
+    if (!result.valid) {
+      return res.status(400).json(result);
+    }
+    return res.status(200).json(result);
+  } catch (err) {
+    return res.status(500).json({ code: 'INGESTION_VALIDATION_ERROR', message: err.message });
+  }
+}
+
 module.exports = {
   APPROVED_OFFICIAL_DOMAINS,
   isApprovedOfficialDomain,
@@ -336,5 +404,7 @@ module.exports = {
   checkCurrency,
   checkStatutoryCurrency: checkCurrency,
   listStatutes,
-  verifyCitation
+  verifyCitation,
+  validateAuthoritativeIngestion,
+  validateIngestionEndpoint
 };

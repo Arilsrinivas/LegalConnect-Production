@@ -6,6 +6,8 @@
 scratch/
 database/backups/*.json
 !database/backups/.gitkeep
+backend/storage/
+data/
 
 
 # Dependencies & Environments

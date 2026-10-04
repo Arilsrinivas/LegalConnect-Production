@@ -1,0 +1,71 @@
+name: LegalConnect Production Release Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  production-readiness:
+    name: Production Release Engineering & Quality Gates
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: legalconnect
+          POSTGRES_PASSWORD: test_secret_password_2026
+          POSTGRES_DB: legalconnect_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Verify Migration Checksums & Schema Status
+        run: node database/migrate.js --status
+        env:
+          DATABASE_URL: postgresql://legalconnect:test_secret_password_2026@localhost:5432/legalconnect_test
+
+      - name: Run Master Backend Tests
+        run: node backend/tests/test-runner.js
+        env:
+          DATABASE_URL: postgresql://legalconnect:test_secret_password_2026@localhost:5432/legalconnect_test
+
+      - name: Run Red-Team Security & RBAC Suite
+        run: node backend/tests/security-redteam.test.js
+        env:
+          DATABASE_URL: postgresql://legalconnect:test_secret_password_2026@localhost:5432/legalconnect_test
+
+      - name: Run Case Solver AI Adversarial Evaluation Harness
+        run: node ai/evals/adversarial.test.js
+
+      - name: Run High-Concurrency Performance Benchmarks
+        run: node backend/tests/performance.test.js
+        env:
+          DATABASE_URL: postgresql://legalconnect:test_secret_password_2026@localhost:5432/legalconnect_test
+
+      - name: Run Automated Disaster Recovery & Restore Verification
+        run: node backend/tests/disaster-recovery.test.js
+        env:
+          DATABASE_URL: postgresql://legalconnect:test_secret_password_2026@localhost:5432/legalconnect_test
+
+      - name: Verify Docker Container Build
+        run: docker build -t legalconnect:release .
