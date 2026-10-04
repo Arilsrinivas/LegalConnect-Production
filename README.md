@@ -1,10 +1,40 @@
-# CalmStacks Project Template
+# LegalConnect: The India-First Legal Operating System
 
-A reusable starting point for software projects developed with the **CalmStacks Agent Factory** multi-agent orchestration architecture.
+Built with the **CalmStacks Agent Factory** multi-agent orchestration architecture.
 
 ## Overview
 
-This repository provides a standardized multi-agent engineering workspace designed for autonomous and collaborative AI agent development. It includes structured agent roles, skills runbooks, contract templates, worktree management, validation suites, model-failure recovery mechanisms, and architectural guidelines.
+**LegalConnect** is an India-first legal operating system that transforms legal disputes from an opaque coordination problem into a structured, evidence-grounded workflow. Grounded directly in the **LegalConnect Investor Pitch Deck**, the platform combines:
+- **Multilingual Plain-Language AI Intake** (Kannada, Hindi, English).
+- **Fact-Based, BCI Rule 36-Compliant Advocate Matching** (zero star ratings, zero lead selling, pure practice SaaS).
+- **Persistent CaseGraph Engine** (directed property knowledge graph tracking parties, claims, facts, statutes, deadlines, and court events).
+- **Evidence-Grounded Case Solver** (statutory ingredient decomposition, Limitation Act computation, and zero-hallucination citation checks against India Code and e-SCR).
+- **BSA 2023 Section 63 Evidence Vault** (cryptographic SHA-256 digests and automated court-ready electronic evidence certificates).
+- **In-Flow Execution** (transparent ₹99+ platform tech fee via UPI, segregated from advocate legal fees).
+
+---
+
+## Phase 0 Planning & Architecture Deliverables
+
+| Specification Area | Documentation Path | Key Standard / Regulation |
+| :--- | :--- | :--- |
+| **Product Requirements Document (PRD)** | [`docs/prd/PRD-LegalConnect-Operating-System.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/prd/PRD-LegalConnect-Operating-System.md) | BDD Gherkin Criteria, Personas, 6 Epics |
+| **Competitor Analysis** | [`docs/market/competitive-analysis.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/market/competitive-analysis.md) | LawRato, LegalKart, MyAdvo, Rest The Case, Vakilsearch |
+| **Authoritative Sources & Regulations** | [`docs/legal/authoritative-sources-and-regulations.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/legal/authoritative-sources-and-regulations.md) | India Code, e-SCR, eCourts CNR, BCI Rule 36, Madras HC 2024 |
+| **Product Architecture** | [`docs/architecture/product-architecture.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/architecture/product-architecture.md) | Modular Service Topology, Data Flows |
+| **CaseGraph Design** | [`docs/architecture/casegraph-design.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/architecture/casegraph-design.md) | 12 Node Types, 16 Edge Types, State Machine, CTE Queries |
+| **Case Solver & AI Guardrails** | [`docs/architecture/case-solver-and-ai-guardrails.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/architecture/case-solver-and-ai-guardrails.md) | 6-Stage Reasoning, Zero-Hallucination Policy, UPL Defense |
+| **Authoritative Ingestion Pipeline** | [`docs/architecture/authoritative-source-architecture.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/architecture/authoritative-source-architecture.md) | BNS/BNSS/BSA 2024 Concordance, e-SCR Ingestion |
+| **Security & DPDP Readiness** | [`docs/security/security-model-and-dpdp-readiness.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/security/security-model-and-dpdp-readiness.md) | DPDP Act 2023, BSA 2023 Sec 63, STRIDE, Zero-Trust |
+| **UX Architecture & Design System** | [`docs/ui/ux-architecture.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/ui/ux-architecture.md) | Tokens, 7 Core Screen Specs, Gate BV Multi-Viewport |
+| **Implementation Plan & Quality Gates** | [`docs/planning/implementation-plan-and-quality-gates.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/planning/implementation-plan-and-quality-gates.md) | Phases 0-5, Worktree Strategy, Gates G-1 to G-6 & BV |
+| **Database Schema Contract** | [`contracts/schema.sql`](file:///F:/CalmStacks-Projects/LegalConnect-Production/contracts/schema.sql) | PostgreSQL 16 DDL (19 Tables, 9 Enums, Indexes) |
+| **OpenAPI 3.1 Contract** | [`contracts/api.yaml`](file:///F:/CalmStacks-Projects/LegalConnect-Production/contracts/api.yaml) | Full REST Endpoints Specification |
+| **TypeScript Types Contract** | [`contracts/types.ts`](file:///F:/CalmStacks-Projects/LegalConnect-Production/contracts/types.ts) | Universal Type System |
+| **Planning Gate Handoff** | [`docs/handoffs/legalconnect-planning-gate-handoff.md`](file:///F:/CalmStacks-Projects/LegalConnect-Production/docs/handoffs/legalconnect-planning-gate-handoff.md) | Formal Handoff Report & Manifest |
+
+---
+
 
 ## Workspace Structure
 

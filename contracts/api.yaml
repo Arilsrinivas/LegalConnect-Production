@@ -1,0 +1,924 @@
+openapi: 3.1.0
+info:
+  title: LegalConnect Production API Contract
+  version: 1.0.0
+  description: >
+    Formal OpenAPI 3.1 contract for LegalConnect, the India-First Legal Operating System.
+    Governs Multilingual Intake, BCI Rule 36 Verified Advocate Directory, Persistent CaseGraph,
+    Evidence-Grounded Case Solver, BSA 2023 Section 63 Vault, eCourts CNR Tracker, and UPI Tech Fee Billing.
+servers:
+  - url: https://api.legalconnect.in/v1
+    description: Production API Gateway
+  - url: http://localhost:8080/v1
+    description: Local Development Server
+
+paths:
+  /health:
+    get:
+      summary: Service Readiness and Health Check
+      operationId: getHealth
+      tags: [System]
+      responses:
+        '200':
+          description: Service is healthy and operational
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /intake/process:
+    post:
+      summary: Process Plain-Language Grievance Narrative (Multilingual AI Intake)
+      operationId: processIntake
+      tags: [Intake]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntakeRequest'
+      responses:
+        '200':
+          description: Successfully parsed grievance into structured matter taxonomy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeResponse'
+        '400':
+          description: Invalid request payload or missing DPDP consent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /consent:
+    post:
+      summary: Record Multilingual DPDP Affirmative Consent
+      operationId: recordConsent
+      tags: [DPDP Privacy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRecordRequest'
+      responses:
+        '201':
+          description: Consent recorded cryptographically
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentRecordResponse'
+
+  /consent/rights:
+    get:
+      summary: Data Principal Rights Portal Access (DPDP Section 11-13)
+      operationId: getDataPrincipalSummary
+      tags: [DPDP Privacy]
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Data summary and active consent state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataPrincipalSummary'
+
+  /advocates:
+    get:
+      summary: Query Verified Advocates (BCI Rule 36 Factual Filter Only)
+      operationId: searchAdvocates
+      tags: [Advocates]
+      parameters:
+        - name: court
+          in: query
+          description: Court complex where advocate regularly practices (e.g. City Civil Court Bengaluru)
+          schema:
+            type: string
+        - name: practiceArea
+          in: query
+          description: Factual legal practice area
+          schema:
+            type: string
+        - name: language
+          in: query
+          description: Language spoken (e.g. kn, hi, en)
+          schema:
+            type: string
+        - name: barState
+          in: query
+          description: State Bar Council (e.g. Karnataka)
+          schema:
+            type: string
+            default: Karnataka
+      responses:
+        '200':
+          description: Factual list of verified advocates (zero paid ranking, zero star ratings)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdvocateProfile'
+
+  /advocates/{id}:
+    get:
+      summary: Get Factual Advocate Profile
+      operationId: getAdvocateProfile
+      tags: [Advocates]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detailed verified advocate profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvocateProfile'
+        '404':
+          description: Advocate not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /matters:
+    get:
+      summary: List User Matters
+      operationId: listMatters
+      tags: [Matters]
+      responses:
+        '200':
+          description: List of accessible matters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MatterSummary'
+    post:
+      summary: Create Matter Workspace from Structured Intake
+      operationId: createMatter
+      tags: [Matters]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMatterRequest'
+      responses:
+        '201':
+          description: Matter workspace initialized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatterDetail'
+
+  /matters/{id}:
+    get:
+      summary: Get Matter Workspace Details
+      operationId: getMatterDetail
+      tags: [Matters]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Comprehensive matter details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatterDetail'
+
+  /matters/{id}/timeline:
+    get:
+      summary: Get Unified Chronological Matter Timeline
+      operationId: getMatterTimeline
+      tags: [Matters]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Chronological list of timeline events (filings, notices, hearings, uploads)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimelineEvent'
+
+  /matters/{id}/graph:
+    get:
+      summary: Get Persistent CaseGraph Topology (Nodes & Edges)
+      operationId: getCaseGraph
+      tags: [CaseGraph]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: CaseGraph topological payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseGraphPayload'
+
+  /matters/{id}/solver/analyze:
+    post:
+      summary: Execute Evidence-Grounded Case Solver Reasoning Run
+      operationId: runCaseSolver
+      tags: [Case Solver]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Case Solver reasoning run initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseSolverRunSummary'
+
+  /matters/{id}/solver/dossier:
+    get:
+      summary: Retrieve Structured Pre-Litigation Case Dossier
+      operationId: getCaseDossier
+      tags: [Case Solver]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Evidence-grounded case brief dossier with verified citations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseDossier'
+
+  /matters/{id}/evidence/upload:
+    post:
+      summary: Ingest Document to Vault with Real-time SHA-256 Hashing
+      operationId: uploadEvidenceDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                classification:
+                  type: string
+                  example: "CONTRACT"
+                claimNodeId:
+                  type: string
+                  format: uuid
+              required:
+                - file
+                - classification
+      responses:
+        '201':
+          description: Document stored with SHA-256 fingerprint
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceDocumentDetail'
+
+  /evidence/{documentId}/verify:
+    get:
+      summary: Verify Cryptographic SHA-256 Hash Digest
+      operationId: verifyDocumentHash
+      tags: [Evidence Vault]
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Hash verification result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HashVerificationResult'
+
+  /evidence/{documentId}/certificate:
+    post:
+      summary: Generate BSA 2023 Section 63 Schedule Part A/B Electronic Evidence Certificate
+      operationId: generateBsaCertificate
+      tags: [Evidence Vault]
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BsaCertificateRequest'
+      responses:
+        '201':
+          description: Court-ready Section 63 PDF certificate generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BsaCertificateDetail'
+
+  /matters/{id}/cnr/track:
+    post:
+      summary: Bind 16-Character eCourts CNR Number for Automated Hearing Sync
+      operationId: trackCnrNumber
+      tags: [eCourts Integration]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cnrNumber:
+                  type: string
+                  pattern: '^[A-Z]{4}[0-9]{2}-[0-9]{6}-[0-9]{4}$'
+                  example: "KABE01-002491-2026"
+              required:
+                - cnrNumber
+      responses:
+        '200':
+          description: CNR bound and initial sync scheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CnrTrackResponse'
+
+  /billing/tech-fee/checkout:
+    post:
+      summary: Initialize ₹99+ Platform Technology Fee Payment (UPI)
+      operationId: checkoutTechFee
+      tags: [Billing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TechFeeCheckoutRequest'
+      responses:
+        '200':
+          description: UPI dynamic payment intent created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechFeeCheckoutResponse'
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          example: "ok"
+        version:
+          type: string
+          example: "1.0.0"
+        timestamp:
+          type: string
+          format: date-time
+      required:
+        - status
+        - version
+        - timestamp
+
+    IntakeRequest:
+      type: object
+      properties:
+        narrativeText:
+          type: string
+          example: "ನನ್ನ ಮಾಲೀಕರು 3 ತಿಂಗಳ ಸಂಬಳ ನೀಡಿಲ್ಲ ಮತ್ತು ರಿಲೀವಿಂಗ್ ಲೆಟರ್ ತಡೆಹಿಡಿದಿದ್ದಾರೆ."
+        language:
+          type: string
+          enum: [kn, hi, en]
+          default: en
+        jurisdictionState:
+          type: string
+          example: "Karnataka"
+        jurisdictionDistrict:
+          type: string
+          example: "Bengaluru Urban"
+        consentNoticeVersion:
+          type: string
+          example: "DPDP_NOTICE_V1_KA"
+        isConsentGranted:
+          type: boolean
+          example: true
+      required:
+        - narrativeText
+        - language
+        - isConsentGranted
+
+    IntakeResponse:
+      type: object
+      properties:
+        intakeId:
+          type: string
+          format: uuid
+        matterType:
+          type: string
+          example: "EMPLOYMENT_DISPUTE"
+        extractedClaims:
+          type: array
+          items:
+            type: string
+            example: "Unpaid Salary Arrears (3 Months)"
+        extractedParties:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+              name:
+                type: string
+        governingStatutes:
+          type: array
+          items:
+            type: string
+            example: "Payment of Wages Act, 1936"
+        plainLanguageSummary:
+          type: string
+        recommendedCourts:
+          type: array
+          items:
+            type: string
+            example: "Labour Court / City Civil Court Bengaluru"
+      required:
+        - intakeId
+        - matterType
+        - plainLanguageSummary
+
+    ConsentRecordRequest:
+      type: object
+      properties:
+        noticeVersion:
+          type: string
+          example: "DPDP_NOTICE_V1_EN"
+        noticeSha256:
+          type: string
+          example: "a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e"
+        isGranted:
+          type: boolean
+          example: true
+        matterId:
+          type: string
+          format: uuid
+      required:
+        - noticeVersion
+        - noticeSha256
+        - isGranted
+
+    ConsentRecordResponse:
+      type: object
+      properties:
+        consentId:
+          type: string
+          format: uuid
+        recordedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          example: "ACTIVE"
+
+    DataPrincipalSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        registeredEmail:
+          type: string
+        activeMattersCount:
+          type: integer
+        storedDocumentsCount:
+          type: integer
+        dpoContact:
+          type: string
+          example: "dpo@legalconnect.in"
+        erasureEligible:
+          type: boolean
+
+    AdvocateProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          example: "Adv. Rajesh Kumar"
+        barEnrolmentNo:
+          type: string
+          example: "KAR/1420/2018"
+        barState:
+          type: string
+          example: "Karnataka"
+        enrolmentYear:
+          type: integer
+          example: 2018
+        primaryCourt:
+          type: string
+          example: "City Civil Court, Bengaluru"
+        admittedCourts:
+          type: array
+          items:
+            type: string
+        academicDegrees:
+          type: array
+          items:
+            type: string
+        practiceAreas:
+          type: array
+          items:
+            type: string
+        languagesSpoken:
+          type: array
+          items:
+            type: string
+        verificationStatus:
+          type: string
+          enum: [PENDING, VERIFIED, REJECTED, SUSPENDED]
+      required:
+        - id
+        - fullName
+        - barEnrolmentNo
+        - primaryCourt
+        - verificationStatus
+
+    MatterSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        referenceNumber:
+          type: string
+          example: "LC-BLR-2026-0842"
+        title:
+          type: string
+        matterType:
+          type: string
+        status:
+          type: string
+        cnrNumber:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateMatterRequest:
+      type: object
+      properties:
+        intakeId:
+          type: string
+          format: uuid
+        assignedAdvocateId:
+          type: string
+          format: uuid
+        title:
+          type: string
+      required:
+        - intakeId
+        - assignedAdvocateId
+
+    MatterDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        referenceNumber:
+          type: string
+        title:
+          type: string
+        matterType:
+          type: string
+        status:
+          type: string
+        assignedAdvocate:
+          $ref: '#/components/schemas/AdvocateProfile'
+        cnrNumber:
+          type: string
+        jurisdictionCourt:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    TimelineEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          example: "BSA_CERTIFICATE_GENERATED"
+        title:
+          type: string
+        description:
+          type: string
+        eventTimestamp:
+          type: string
+          format: date-time
+        associatedDocumentId:
+          type: string
+          format: uuid
+
+    CaseGraphPayload:
+      type: object
+      properties:
+        matterId:
+          type: string
+          format: uuid
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              type:
+                type: string
+              label:
+                type: string
+              properties:
+                type: object
+        edges:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              source:
+                type: string
+                format: uuid
+              target:
+                type: string
+                format: uuid
+              type:
+                type: string
+              properties:
+                type: object
+
+    CaseSolverRunSummary:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          example: "RUNNING"
+        queuedAt:
+          type: string
+          format: date-time
+
+    CaseDossier:
+      type: object
+      properties:
+        dossierId:
+          type: string
+          format: uuid
+        matterId:
+          type: string
+          format: uuid
+        statutoryGrounds:
+          type: array
+          items:
+            type: object
+            properties:
+              actName:
+                type: string
+              section:
+                type: string
+              title:
+                type: string
+        ingredientsAnalysis:
+          type: array
+          items:
+            type: object
+            properties:
+              ingredient:
+                type: string
+              status:
+                type: string
+                enum: [SATISFIED, PENDING_PROOF, NOT_APPLICABLE]
+              evidenceDocId:
+                type: string
+        limitationAnalysis:
+          type: object
+          properties:
+            status:
+              type: string
+              enum: [WITHIN_LIMITATION, EXPIRING_SOON, TIME_BARRED]
+            governingArticle:
+              type: string
+            daysRemaining:
+              type: integer
+        verifiedCitations:
+          type: array
+          items:
+            type: object
+            properties:
+              neutralCitation:
+                type: string
+              caseTitle:
+                type: string
+              court:
+                type: string
+              isOverruled:
+                type: boolean
+        disclaimer:
+          type: string
+          example: "Pre-litigation analytical dossier for advocate review. Does not constitute formal legal advice."
+
+    EvidenceDocumentDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        fileType:
+          type: string
+        fileSizeBytes:
+          type: integer
+        sha256Hex:
+          type: string
+          example: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        uploadedAt:
+          type: string
+          format: date-time
+
+    HashVerificationResult:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        computedSha256:
+          type: string
+        recordedSha256:
+          type: string
+        isAuthentic:
+          type: boolean
+        auditLogsCount:
+          type: integer
+
+    BsaCertificateRequest:
+      type: object
+      properties:
+        partADeclarantName:
+          type: string
+          example: "Suresh Gowda"
+        partADeviceInfo:
+          type: string
+          example: "Samsung Galaxy S23 (IMEI 3589...)"
+      required:
+        - partADeclarantName
+        - partADeviceInfo
+
+    BsaCertificateDetail:
+      type: object
+      properties:
+        certificateId:
+          type: string
+          format: uuid
+        certificateNumber:
+          type: string
+          example: "BSA63-2026-BLR-00491"
+        downloadPdfUrl:
+          type: string
+        verificationQrUrl:
+          type: string
+        sha256Digest:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+
+    CnrTrackResponse:
+      type: object
+      properties:
+        cnrNumber:
+          type: string
+        courtComplex:
+          type: string
+        nextHearingDate:
+          type: string
+          format: date
+        syncStatus:
+          type: string
+          example: "SYNCED"
+
+    TechFeeCheckoutRequest:
+      type: object
+      properties:
+        matterId:
+          type: string
+          format: uuid
+        amountInr:
+          type: number
+          example: 99.00
+      required:
+        - matterId
+        - amountInr
+
+    TechFeeCheckoutResponse:
+      type: object
+      properties:
+        orderId:
+          type: string
+        amountInr:
+          type: number
+        gstInr:
+          type: number
+        totalInr:
+          type: number
+        upiPaymentLink:
+          type: string
+        upiQrString:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+      required:
+        - code
+        - message

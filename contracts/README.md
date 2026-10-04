@@ -1,4 +1,4 @@
-﻿# CalmStacks Contract System
+# CalmStacks Contract System
 
 The contract system provides the single source of truth for all inter-agent communication and parallel development.
 
@@ -11,3 +11,9 @@ The contract system provides the single source of truth for all inter-agent comm
 - `api.yaml`: OpenAPI 3.1 specification for all HTTP/REST endpoints.
 - `schema.sql`: SQL DDL defining entities, tables, relationships, and constraints.
 - `types.ts`: Universal TypeScript / JSON Schema interfaces for cross-agent data sharing.
+
+## Active LegalConnect Contracts (Phase 0 Baseline)
+- `contracts/schema.sql`: PostgreSQL 16 DDL for users, advocates, matters, CaseGraph nodes/edges, BSA 2023 Section 63 evidence vault, citations, court hearings, and audit ledger.
+- `contracts/api.yaml`: OpenAPI 3.1 specification for Multilingual Intake, Verified Advocate Directory, Matter Workspace, CaseGraph, Case Solver, Evidence Vault, and UPI Tech Fee Billing.
+- `contracts/types.ts`: Universal TypeScript definitions matching database schema and OpenAPI specifications.
+
