@@ -1,7 +1,10 @@
-﻿# CalmStacks Agent Factory .gitignore
+# CalmStacks Agent Factory .gitignore
 
 # Git Worktrees (Isolated agent working directories)
 .worktrees/
+.data/
+scratch/
+
 
 # Dependencies & Environments
 node_modules/

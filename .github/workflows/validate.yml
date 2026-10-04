@@ -1,0 +1,44 @@
+name: CalmStacks Multi-Agent CI & Quality Gate Validation
+
+on:
+  push:
+    branches: [ main, 'feature/**' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Validate CalmStacks Agent Specifications
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\validation\Test-AgentSpecs.ps1
+
+      - name: Validate Workspace Skills Runbooks
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\validation\Test-Skills.ps1
+
+      - name: Validate Contracts & Schema
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\validation\Test-Contracts.ps1
+
+      - name: Validate Browser Verification Infrastructure (Gate BV)
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\validation\Test-BrowserVerification.ps1
+
+      - name: Validate Model-Failure Recovery Policy
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\validation\Test-ModelRecovery.ps1
+
+      - name: Run Database Migrations
+        run: node database/migrate.js
+
+      - name: Run Test Suite
+        run: npm test

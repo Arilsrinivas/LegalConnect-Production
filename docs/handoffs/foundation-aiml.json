@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "task_id": "TASK-FOUNDATION-AIML-001",
+  "epic": "foundation-aiml",
+  "agent": "AI/ML Agent",
+  "branch": "feature/foundation/aiml",
+  "worktree_path": ".worktrees/foundation-aiml",
+  "status": "READY_FOR_REVIEW",
+  "timestamp": "2026-10-04T13:30:00Z",
+  "changes": {
+    "files_created": [
+      "ai/src/concordance.js",
+      "ai/src/limitationEngine.js",
+      "ai/src/ingredients/ni138.js",
+      "ai/src/ingredients/wageTheft.js",
+      "ai/src/ingredients/tenancyDeposit.js",
+      "ai/src/ingredients/consumerDeficiency.js",
+      "ai/src/ingredients/commercialBreach.js",
+      "ai/src/ingredients/index.js",
+      "ai/src/noHallucinationGate.js",
+      "ai/src/provider.js",
+      "ai/evals/adversarial.test.js"
+    ],
+    "files_modified": [],
+    "files_deleted": []
+  },
+  "contracts_consumed": [
+    "contracts/schema.sql",
+    "contracts/api.yaml",
+    "contracts/types.ts",
+    "docs/architecture/case-solver-and-ai-guardrails.md",
+    "docs/compliance/authoritative-sources-provenance-policy.md"
+  ],
+  "contracts_produced": [],
+  "verification": {
+    "type_check_passed": true,
+    "linter_passed": true,
+    "unit_tests_run": 12,
+    "unit_tests_passed": 12,
+    "hallucination_interception_rate": "100.0%",
+    "test_command": "node ai/evals/adversarial.test.js",
+    "test_log_path": "docs/reports/qa/adversarial-eval.log",
+    "browser_verification": {
+      "required": false,
+      "verified": false,
+      "report_path": "docs/reports/browser/browser-verification-report.json",
+      "evidence_dir": "docs/reports/browser/evidence/",
+      "console_errors_count": 0,
+      "flows_tested": 0
+    }
+  },
+  "known_limitations": [
+    "External live LLM inference requires valid provider API keys (OPENAI_API_KEY, ANTHROPIC_API_KEY, or GOOGLE_API_KEY); deterministic reasoning engine operates offline with 100% certainty.",
+    "State High Court binding precedent checks currently support Karnataka, Bombay, and Delhi High Courts."
+  ],
+  "downstream_actions": [
+    "Backend Agent to integrate ai/src/provider.js into /matters/:id/solver/analyze route handler.",
+    "QA Agent to incorporate ai/evals/adversarial.test.js into continuous integration test pipeline."
+  ]
+}

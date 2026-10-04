@@ -1,0 +1,810 @@
+/**
+ * LegalConnect Design System Stylesheet
+ * Strict Phase 0 Design Tokens:
+ * Deep Navy (#0B192C) • Sandstone Ivory (#F8F9FA) • Judicial Slate (#1E3E62)
+ * Verifiable Emerald (#059669) • Regulatory Amber (#D97706) • Crimson Alert (#DC2626)
+ * Viewports: 1280x800 (Desktop) • 768x1024 (Tablet) • 375x667 (Mobile)
+ */
+
+:root {
+  --color-navy: #0B192C;
+  --color-navy-dark: #060E18;
+  --color-sandstone: #F8F9FA;
+  --color-sandstone-dark: #E9ECEF;
+  --color-judicial: #1E3E62;
+  --color-judicial-light: #2A527A;
+  --color-emerald: #059669;
+  --color-emerald-light: #D1FAE5;
+  --color-amber: #D97706;
+  --color-amber-light: #FEF3C7;
+  --color-crimson: #DC2626;
+  --color-crimson-light: #FEE2E2;
+  --color-gold: #D4AF37;
+  --color-border: #E2E8F0;
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748B;
+  --color-white: #FFFFFF;
+  
+  --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-kannada: 'Noto Sans Kannada', var(--font-primary);
+  --font-hindi: 'Noto Sans Devanagari', var(--font-primary);
+  --font-mono: 'JetBrains Mono', 'Fira Code', Menlo, monospace;
+  
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-gold: 0 0 15px rgba(212, 175, 55, 0.25);
+  
+  --header-height: 72px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+  background-color: var(--color-sandstone);
+  color: var(--color-text-primary);
+  font-family: var(--font-primary);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Typography per Language */
+body[lang="kn"] { font-family: var(--font-kannada); }
+body[lang="hi"] { font-family: var(--font-hindi); }
+
+/* Navigation Bar */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: var(--color-navy);
+  color: var(--color-white);
+  height: var(--header-height);
+  border-bottom: 2px solid var(--color-gold);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+}
+
+.brand-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo-icon {
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, var(--color-gold), #B38F26);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--color-navy);
+  font-size: 20px;
+}
+
+.brand-text-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-title {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--color-white);
+  line-height: 1.1;
+}
+
+.brand-tagline {
+  font-size: 11px;
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+/* Header Controls */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.role-switcher {
+  display: flex;
+  background-color: rgba(255, 255, 255, 0.1);
+  padding: 3px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.role-btn {
+  background: transparent;
+  border: none;
+  color: #CBD5E1;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.role-btn.active {
+  background-color: var(--color-judicial);
+  color: var(--color-white);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.role-btn:hover:not(.active) {
+  color: var(--color-white);
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.lang-selector {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--color-white);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-selector option {
+  background-color: var(--color-navy);
+  color: var(--color-white);
+}
+
+.session-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(5, 150, 105, 0.15);
+  border: 1px solid var(--color-emerald);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: #6EE7B7;
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-emerald);
+  box-shadow: 0 0 6px var(--color-emerald);
+}
+
+/* Statutory Disclaimer Banner */
+.disclaimer-banner {
+  background-color: #FEF3C7;
+  border-bottom: 1px solid #F59E0B;
+  color: #92400E;
+  padding: 10px 24px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.disclaimer-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.disclaimer-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+/* App Main Layout */
+.app-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+  width: 100%;
+}
+
+/* View Containers */
+.view-panel {
+  display: none;
+}
+.view-panel.active {
+  display: block;
+  animation: fadeIn 0.2s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Cards & Containers */
+.card {
+  background-color: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-sandstone-dark);
+}
+
+.card-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-navy);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-subtitle {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+/* Two-Column Grid */
+.grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+/* Form Controls */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: 6px;
+}
+
+.form-input, .form-textarea, .form-select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--color-text-primary);
+  background-color: var(--color-white);
+  transition: border-color 0.2s;
+  font-family: inherit;
+}
+
+.form-input:focus, .form-textarea:focus, .form-select:focus {
+  outline: none;
+  border-color: var(--color-judicial);
+  box-shadow: 0 0 0 3px rgba(30, 62, 98, 0.15);
+}
+
+.form-textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background-color: var(--color-navy);
+  color: var(--color-white);
+}
+.btn-primary:hover {
+  background-color: var(--color-judicial);
+}
+
+.btn-secondary {
+  background-color: var(--color-sandstone-dark);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+.btn-secondary:hover {
+  background-color: #DEE2E6;
+}
+
+.btn-emerald {
+  background-color: var(--color-emerald);
+  color: var(--color-white);
+}
+.btn-emerald:hover {
+  background-color: #047857;
+}
+
+.btn-amber {
+  background-color: var(--color-amber);
+  color: var(--color-white);
+}
+.btn-amber:hover {
+  background-color: #B45309;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+/* Quick Prompts Container */
+.quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.prompt-chip {
+  background-color: var(--color-sandstone-dark);
+  border: 1px solid var(--color-border);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.prompt-chip:hover {
+  background-color: #E2E8F0;
+  color: var(--color-navy);
+}
+
+/* Affirmative Consent Box */
+.consent-box {
+  background-color: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin: 16px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.consent-checkbox {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.consent-text {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+/* CaseGraph Canvas */
+.casegraph-wrapper {
+  background-color: #0A1118;
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  border: 1px solid #1E293B;
+  color: var(--color-white);
+  position: relative;
+  overflow: hidden;
+}
+
+.casegraph-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1E293B;
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-color {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.graph-svg-container {
+  width: 100%;
+  height: 380px;
+  background: radial-gradient(circle at center, #111E2E 0%, #060E18 100%);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.graph-gap-alert {
+  background-color: rgba(220, 38, 38, 0.2);
+  border: 1px solid var(--color-crimson);
+  color: #FCA5A5;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Evidence Vault & Dropzone */
+.vault-dropzone {
+  border: 2px dashed #CBD5E1;
+  border-radius: var(--radius-lg);
+  padding: 32px 20px;
+  text-align: center;
+  background-color: #F8FAFC;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.vault-dropzone:hover, .vault-dropzone.dragover {
+  border-color: var(--color-judicial);
+  background-color: #EFF6FF;
+}
+
+.vault-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+  color: var(--color-judicial);
+}
+
+.vault-doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.vault-doc-table th {
+  background-color: #F1F5F9;
+  text-align: left;
+  padding: 10px 14px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.vault-doc-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-sandstone-dark);
+}
+
+.hash-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background-color: #F1F5F9;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  color: var(--color-judicial);
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.badge-emerald {
+  background-color: var(--color-emerald-light);
+  color: var(--color-emerald);
+}
+
+.badge-amber {
+  background-color: var(--color-amber-light);
+  color: var(--color-amber);
+}
+
+.badge-crimson {
+  background-color: var(--color-crimson-light);
+  color: var(--color-crimson);
+}
+
+.badge-navy {
+  background-color: #E2E8F0;
+  color: var(--color-navy);
+}
+
+/* Advocate Directory Cards (BCI Rule 36 Factual) */
+.advocate-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.advocate-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  background-color: var(--color-white);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.advocate-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.advocate-bar {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  margin-top: 2px;
+}
+
+.advocate-details {
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+/* Modals */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(11, 25, 44, 0.7);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal-dialog {
+  background-color: var(--color-white);
+  border-radius: var(--radius-lg);
+  max-width: 650px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border);
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--color-sandstone);
+}
+
+.modal-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  font-size: 22px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.modal-body {
+  padding: 24px;
+}
+
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  background-color: var(--color-sandstone);
+}
+
+/* Certificate Preview Styles (BSA Sec 63) */
+.cert-preview-box {
+  border: 2px solid var(--color-navy);
+  padding: 20px;
+  background-color: #FEFCF6;
+  font-family: 'Times New Roman', serif;
+  color: #1A1A1A;
+}
+
+.cert-header {
+  text-align: center;
+  border-bottom: 2px solid var(--color-navy);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.cert-disclaimer {
+  background-color: #FEF3C7;
+  border: 1px solid #F59E0B;
+  padding: 10px;
+  font-size: 11px;
+  margin-top: 16px;
+  font-family: var(--font-primary);
+  color: #78350F;
+}
+
+/* Itemized Payment Breakdown */
+.payment-breakdown {
+  background-color: #F8FAFC;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.payment-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 14px;
+}
+
+.payment-row.total {
+  border-top: 1px solid var(--color-border);
+  margin-top: 6px;
+  padding-top: 10px;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--color-navy);
+}
+
+/* Toast Notifications */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toast {
+  background-color: var(--color-navy);
+  color: var(--color-white);
+  padding: 12px 18px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  border-left: 4px solid var(--color-emerald);
+  animation: slideIn 0.2s ease;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+/* RESPONSIVE DESIGN */
+/* Tablet: 768px - 1024px */
+@media (max-width: 1024px) {
+  .grid-2col, .grid-3col {
+    grid-template-columns: 1fr;
+  }
+  .app-container {
+    padding: 16px;
+  }
+}
+
+/* Mobile: <= 767px (375x667 optimization) */
+@media (max-width: 767px) {
+  .app-header {
+    height: auto;
+    padding: 12px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .brand-container {
+    justify-content: space-between;
+  }
+  .header-actions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .role-switcher {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .role-btn {
+    flex: 1;
+    text-align: center;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .app-container {
+    padding: 12px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .disclaimer-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 16px;
+  }
+  .modal-dialog {
+    max-height: 95vh;
+  }
+}

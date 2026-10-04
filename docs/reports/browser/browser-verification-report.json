@@ -1,0 +1,122 @@
+{
+  "gateName": "Gate BV: Real-Browser Verification",
+  "timestamp": "2026-10-04T13:19:53.214Z",
+  "status": "PASSED",
+  "targetUrl": "http://localhost:8085",
+  "browser": "Google Chrome (Headless Automation)",
+  "viewportsTested": [
+    "1280x800 (Desktop)",
+    "768x1024 (Tablet)",
+    "375x667 (Mobile)"
+  ],
+  "zeroErrorPolicy": {
+    "uncaughtErrorsAllowed": 0,
+    "uncaughtErrorsDetected": 0,
+    "passed": true
+  },
+  "horizontalOverflowPolicy": {
+    "overflowDetected": false,
+    "passed": true
+  },
+  "verificationFlows": [
+    {
+      "flowId": "flow-001",
+      "name": "Desktop Landing & Statutory Disclaimer",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow001-desktop-landing.png"
+    },
+    {
+      "flowId": "flow-002",
+      "name": "Kannada Language Live Translation",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow002-desktop-kannada.png"
+    },
+    {
+      "flowId": "flow-003",
+      "name": "Hindi Language Live Translation",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow003-desktop-hindi.png"
+    },
+    {
+      "flowId": "flow-004",
+      "name": "Guided Intake & DPDP Affirmative Consent Submission",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow004-desktop-intake-results.png"
+    },
+    {
+      "flowId": "flow-005",
+      "name": "CaseGraph 12-Node Topology & Gap Detection",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow005-desktop-casegraph.png"
+    },
+    {
+      "flowId": "flow-006",
+      "name": "Draft BSA 2023 Sec 63 Certificate Modal & Statutory Disclaimer",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow006-desktop-bsa63-modal.png"
+    },
+    {
+      "flowId": "flow-007",
+      "name": "Advocate Consultation Booking & Itemized ₹99 + GST UPI Checkout",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow007-desktop-upi-techfee.png"
+    },
+    {
+      "flowId": "flow-008",
+      "name": "Advocate Workspace & 6-Stage Case Solver Execution",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow008-desktop-casesolver.png"
+    },
+    {
+      "flowId": "flow-009",
+      "name": "SME Corporate Operations & Limitation Radar",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow009-desktop-sme.png"
+    },
+    {
+      "flowId": "flow-010",
+      "name": "Compliance Admin & Cryptographic Audit Ledger Chaining",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow010-desktop-admin-audit.png"
+    },
+    {
+      "flowId": "flow-011",
+      "name": "Tablet Responsive Viewport (768x1024)",
+      "viewport": "768x1024",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow011-tablet-overview.png"
+    },
+    {
+      "flowId": "flow-012",
+      "name": "Mobile Responsive Viewport (375x667)",
+      "viewport": "375x667",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow012-mobile-responsive.png"
+    }
+  ],
+  "consoleMessages": [],
+  "evidenceArtifacts": [
+    "legalconnect-flow001-desktop-landing.png",
+    "legalconnect-flow002-desktop-kannada.png",
+    "legalconnect-flow003-desktop-hindi.png",
+    "legalconnect-flow004-desktop-intake-results.png",
+    "legalconnect-flow005-desktop-casegraph.png",
+    "legalconnect-flow006-desktop-bsa63-modal.png",
+    "legalconnect-flow007-desktop-upi-techfee.png",
+    "legalconnect-flow008-desktop-casesolver.png",
+    "legalconnect-flow009-desktop-sme.png",
+    "legalconnect-flow010-desktop-admin-audit.png",
+    "legalconnect-flow011-tablet-overview.png",
+    "legalconnect-flow012-mobile-responsive.png"
+  ]
+}

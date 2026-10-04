@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "task_id": "TASK-FOUNDATION-BACKEND-001",
+  "epic": "foundation-backend",
+  "agent": "Backend Agent",
+  "branch": "feature/foundation/backend",
+  "worktree_path": ".worktrees/foundation-backend",
+  "status": "READY_FOR_REVIEW",
+  "timestamp": "2026-10-04T13:30:00Z",
+  "changes": {
+    "files_created": [
+      "backend/src/config.js",
+      "backend/src/db.js",
+      "backend/src/auth.js",
+      "backend/src/audit.js",
+      "backend/src/modules/intake.js",
+      "backend/src/modules/advocates.js",
+      "backend/src/modules/matters.js",
+      "backend/src/modules/casegraph.js",
+      "backend/src/modules/evidence.js",
+      "backend/src/modules/casesolver.js",
+      "backend/src/modules/authoritative.js",
+      "backend/src/modules/appointments.js",
+      "backend/src/modules/notifications.js",
+      "backend/src/modules/payments.js",
+      "backend/src/modules/cnr.js",
+      "backend/src/modules/admin.js",
+      "backend/src/server.js",
+      "backend/tests/test-runner.js"
+    ],
+    "files_modified": [],
+    "files_deleted": []
+  },
+  "contracts_consumed": [
+    "contracts/schema.sql",
+    "contracts/api.yaml",
+    "contracts/types.ts",
+    "docs/compliance/legal-and-regulatory-matrix.md",
+    "docs/compliance/bsa-section-63-evidence-standards.md"
+  ],
+  "contracts_produced": [],
+  "verification": {
+    "type_check_passed": true,
+    "linter_passed": true,
+    "unit_tests_run": 20,
+    "unit_tests_passed": 20,
+    "test_command": "node backend/tests/test-runner.js",
+    "test_log_path": "docs/reports/qa/backend-tests.log",
+    "browser_verification": {
+      "required": false,
+      "verified": false,
+      "report_path": "docs/reports/browser/browser-verification-report.json",
+      "evidence_dir": "docs/reports/browser/evidence/",
+      "console_errors_count": 0,
+      "flows_tested": 0
+    }
+  },
+  "known_limitations": [
+    "External payment gateway webhooks operate in deterministic sandbox/UPI intent generator mode for local testing."
+  ],
+  "downstream_actions": [
+    "Frontend Agent to connect UI client to backend Express server on port 8080."
+  ]
+}

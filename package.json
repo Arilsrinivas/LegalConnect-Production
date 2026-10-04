@@ -1,0 +1,40 @@
+{
+  "name": "legalconnect-production",
+  "version": "1.0.0",
+  "description": "Built with the **CalmStacks Agent Factory** multi-agent orchestration architecture.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "migrate": "node database/migrate.js",
+    "test:backend": "node backend/tests/test-runner.js",
+    "test:aiml": "node ai/evals/adversarial.test.js",
+    "test:browser": "node scripts/validation/run-browser-verification.js",
+    "test": "node backend/tests/test-runner.js && node ai/evals/adversarial.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arilsrinivas/LegalConnect-Production.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Arilsrinivas/LegalConnect-Production/issues"
+  },
+  "homepage": "https://github.com/Arilsrinivas/LegalConnect-Production#readme",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.4.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.12.0"
+  }
+}

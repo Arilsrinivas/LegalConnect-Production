@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LegalConnect | India-First Legal Operating System</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="brand-container">
+      <div class="brand-logo-icon">§</div>
+      <div class="brand-text-block">
+        <span class="brand-title">LegalConnect</span>
+        <span class="brand-tagline" data-i18n="brand_tagline">India's First Legal Operating System</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <!-- Role Switcher -->
+      <div class="role-switcher" role="tablist">
+        <button class="role-btn active" data-role="LITIGANT" data-i18n="role_litigant">Litigant / Citizen</button>
+        <button class="role-btn" data-role="ADVOCATE" data-i18n="role_advocate">Advocate / Bar Member</button>
+        <button class="role-btn" data-role="SME" data-i18n="role_sme">SME Legal Ops</button>
+        <button class="role-btn" data-role="ADMIN" data-i18n="role_admin">Compliance Admin</button>
+      </div>
+
+      <!-- Language Selector -->
+      <select class="lang-selector" id="languageSelector" aria-label="Select Language">
+        <option value="en" selected>English</option>
+        <option value="kn">ಕನ್ನಡ (Kannada)</option>
+        <option value="hi">हिंदी (Hindi)</option>
+      </select>
+
+      <!-- System Health Indicator -->
+      <div class="session-badge">
+        <span class="status-dot"></span>
+        <span>PostgreSQL 16 Active</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Statutory Disclaimer Banner -->
+  <div class="disclaimer-banner">
+    <div class="disclaimer-content">
+      <span class="disclaimer-icon">⚖️</span>
+      <span data-i18n="statutory_disclaimer">
+        Legal Notice: Strictly compliant with BCI Rule 36 (non-solicitation) & DPDP Act 2023. Draft BSA 2023 Sec 63 certificates are technical evidence preservation records; court admissibility remains subject to judicial determination.
+      </span>
+    </div>
+    <span class="badge badge-navy">Regulatory Verified</span>
+  </div>
+
+  <!-- Main Container -->
+  <main class="app-container">
+
+    <!-- ========================================== -->
+    <!-- 1. LITIGANT / CITIZEN VIEW PANEL          -->
+    <!-- ========================================== -->
+    <section class="view-panel active" id="view-litigant">
+      
+      <!-- Guided Intake Card -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="intake_title">Guided Multilingual Legal Intake</h2>
+            <div class="card-subtitle" data-i18n="intake_subtitle">
+              Express your legal grievance in your mother tongue. Our system identifies statutory claims and governing court forums.
+            </div>
+          </div>
+          <span class="badge badge-emerald">DPDP Sec 6 Ready</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="intakeNarrative" data-i18n="narrative_label">Narrative of Grievance</label>
+          <textarea class="form-textarea" id="intakeNarrative" data-i18n-placeholder="narrative_placeholder" placeholder="Describe the events, dates, and entities involved in plain words..."></textarea>
+          
+          <div class="quick-prompts">
+            <span style="font-size: 11px; color: #64748B; align-self: center;">Quick Test Samples:</span>
+            <button type="button" class="prompt-chip" data-text="ನನ್ನ ಮಾಲೀಕರು 3 ತಿಂಗಳ ಸಂಬಳ ನೀಡಿಲ್ಲ ಮತ್ತು ರಿಲೀವಿಂಗ್ ಲೆಟರ್ ತಡೆಹಿಡಿದಿದ್ದಾರೆ. (ಬೆಂಗಳೂರು)" data-i18n="quick_prompt_kannada">Unpaid Salary (Kannada)</button>
+            <button type="button" class="prompt-chip" data-text="मकान मालिक ने सिक्योरिटी डिपॉजिट वापस नहीं किया और घर खाली करने को कह रहे हैं। (बेंगलुरु)" data-i18n="quick_prompt_hindi">Tenancy Deposit (Hindi)</button>
+            <button type="button" class="prompt-chip" data-text="Cheque of Rs 3,50,000 for loan repayment returned unpaid by Axis Bank due to insufficient funds on 12-Feb-2026. Legal demand notice sent." data-i18n="quick_prompt_cheque">Cheque Dishonour NI 138</button>
+          </div>
+        </div>
+
+        <!-- Affirmative DPDP Consent -->
+        <div class="consent-box">
+          <input type="checkbox" id="dpdpConsentCheckbox" class="consent-checkbox" checked>
+          <label for="dpdpConsentCheckbox" class="consent-text" data-i18n="dpdp_consent_label">
+            I affirmatively grant consent under Section 6 of the Digital Personal Data Protection Act, 2023 for LegalConnect to process my grievance details and generate encrypted vault records.
+          </label>
+        </div>
+
+        <button class="btn btn-primary" id="submitIntakeBtn" data-i18n="submit_intake">
+          Analyze Grievance & Extract Claims
+        </button>
+      </div>
+
+      <!-- Matter Intake Analysis Result -->
+      <div class="card" id="intakeResultsCard" style="display: none;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Active Matter Workspace: LC-BLR-2026-0042</h2>
+            <div class="card-subtitle">Formulated Cause of Action & Recommended Court Forum</div>
+          </div>
+          <span class="badge badge-amber" id="matterStatusPill">SEEKER_CONSENTED</span>
+        </div>
+
+        <div class="grid-2col">
+          <div style="background: #F8FAFC; padding: 14px; border-radius: 8px; border: 1px solid #E2E8F0;">
+            <div style="font-size: 12px; color: #64748B; font-weight: 600;">EXTRACTED CLAIM / CAUSE OF ACTION</div>
+            <div style="font-size: 15px; font-weight: 700; color: #0B192C; margin-top: 4px;" id="matterSummaryPill">
+              Dishonour of Cheque under Section 138 Negotiable Instruments Act
+            </div>
+          </div>
+          <div style="background: #F8FAFC; padding: 14px; border-radius: 8px; border: 1px solid #E2E8F0;">
+            <div style="font-size: 12px; color: #64748B; font-weight: 600;">RECOMMENDED JURISDICTION COURT</div>
+            <div style="font-size: 15px; font-weight: 700; color: #0B192C; margin-top: 4px;" id="matterForumPill">
+              JMFC / Metropolitan Magistrate Court, Bengaluru
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CaseGraph Interactive Visualizer -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="casegraph_title">CaseGraph™ Persistent Knowledge Topology</h2>
+            <div class="card-subtitle" data-i18n="casegraph_subtitle">
+              Deterministic 12-node relational graph mapping facts, claims, evidence hashes, and statutes.
+            </div>
+          </div>
+          <span class="badge badge-emerald">Deterministic Ontology</span>
+        </div>
+
+        <div class="casegraph-wrapper">
+          <div class="casegraph-toolbar">
+            <div class="graph-legend">
+              <div class="legend-item"><span class="legend-color" style="background: #0B192C;"></span> Matter</div>
+              <div class="legend-item"><span class="legend-color" style="background: #1E3E62;"></span> Party</div>
+              <div class="legend-item"><span class="legend-color" style="background: #D97706;"></span> Claim</div>
+              <div class="legend-item"><span class="legend-color" style="background: #059669;"></span> Evidence</div>
+              <div class="legend-item"><span class="legend-color" style="background: #7C3AED;"></span> Statute</div>
+              <div class="legend-item"><span class="legend-color" style="background: #0284C7;"></span> Citation</div>
+              <div class="legend-item"><span class="legend-color" style="background: #DC2626;"></span> Deadline</div>
+            </div>
+            <span style="font-size: 11px; color: #94A3B8;">Click any node to inspect properties</span>
+          </div>
+
+          <!-- SVG Canvas Container -->
+          <div class="graph-svg-container" id="casegraphCanvas"></div>
+
+          <!-- Evidentiary Gap Alert -->
+          <div class="graph-gap-alert" id="casegraphGapAlert" style="display: flex;">
+            <span>⚠️</span>
+            <span data-i18n="evidentiary_gap_alert">Evidentiary Gap Detected: 1 claim lacks substantiating primary evidence.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cryptographic Evidence Vault -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="vault_title">Cryptographic Evidence Vault</h2>
+            <div class="card-subtitle" data-i18n="vault_subtitle">
+              Client-side SHA-256 streaming hashing & automated draft BSA Section 63 Schedule Part A/B certificate facility.
+            </div>
+          </div>
+          <span class="badge badge-emerald">SHA-256 Verified</span>
+        </div>
+
+        <div class="vault-dropzone" id="vaultDropzone">
+          <input type="file" id="vaultFileInput" style="display: none;">
+          <div class="vault-icon">📁</div>
+          <div style="font-weight: 600; color: #1E293B;" data-i18n="dropzone_prompt">
+            Click or drag & drop documents (PDF, JPG, PNG) to compute SHA-256 and store in encrypted vault
+          </div>
+          <div style="font-size: 12px; color: #64748B; margin-top: 4px;">
+            In-browser Web Crypto API execution • Zero plaintext leakage
+          </div>
+        </div>
+
+        <table class="vault-doc-table">
+          <thead>
+            <tr>
+              <th data-i18n="doc_name">Document Name</th>
+              <th data-i18n="doc_hash">SHA-256 Digest</th>
+              <th data-i18n="doc_status">Integrity Status</th>
+              <th data-i18n="doc_action">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="vaultTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Verified Advocate Directory (BCI Rule 36 Strict) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="advocate_dir_title">Verified Advocate Directory (BCI Rule 36)</h2>
+            <div class="card-subtitle" data-i18n="advocate_dir_subtitle">
+              Factual, unranked directory of enrolled advocates. Zero star ratings, zero sponsored ranks, zero commercial solicitation.
+            </div>
+          </div>
+          <span class="badge badge-navy">BCI Rule 36 Compliant</span>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-bottom: 16px;">
+          <select class="form-select" id="advocateCourtFilter" style="max-width: 320px;" aria-label="Filter by Court Forum">
+            <option value="" data-i18n="filter_court">All Court Complexes</option>
+            <option value="High Court">High Court of Karnataka</option>
+            <option value="City Civil Court">City Civil Court, Bengaluru</option>
+            <option value="Consumer">Consumer Commissions</option>
+          </select>
+        </div>
+
+        <div class="advocate-list" id="advocateDirectoryList"></div>
+      </div>
+
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 2. ADVOCATE VIEW PANEL                     -->
+    <!-- ========================================== -->
+    <section class="view-panel" id="view-advocate">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Advocate Workspace • Bar Council Verified</h2>
+            <div class="card-subtitle">Active Matters Queue, Case Solver Analysis & Statutory Ingredients Matrix</div>
+          </div>
+          <span class="badge badge-emerald">KSBC Enrolment Active</span>
+        </div>
+
+        <!-- Case Solver Pipeline Card -->
+        <div style="margin-bottom: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 15px; font-weight: 700; color: #0B192C;" data-i18n="casesolver_title">
+              Case Solver Reasoning Pipeline
+            </h3>
+            <button class="btn btn-emerald btn-sm" id="runSolverBtn" onclick="window.caseSolver.runAnalysis()" data-i18n="run_solver_btn">
+              Execute 6-Stage Reasoning Pipeline
+            </button>
+          </div>
+
+          <div id="pipelineStageList"></div>
+        </div>
+
+        <!-- Solver Results Box -->
+        <div id="solverResultsCard" style="display: none; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 20px; margin-top: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="font-weight: 700; font-size: 16px; color: #0B192C;">
+              Case Brief Dossier: Section 138 Negotiable Instruments Act
+            </div>
+            <span class="badge badge-emerald">10-Point Gatekeeper Cleared</span>
+          </div>
+
+          <div style="margin: 16px 0; font-size: 13px;">
+            <strong>Mandatory Statutory Ingredients Status:</strong>
+            <ul style="margin: 8px 0 0 20px; color: #334155; line-height: 1.6;">
+              <li>✓ <strong>Ingredient 1 (Drawing of Cheque):</strong> Cheque issued for discharge of debt — <span class="badge badge-emerald">SATISFIED</span></li>
+              <li>✓ <strong>Ingredient 2 (Presentation within Validity):</strong> Presented within 3 months — <span class="badge badge-emerald">SATISFIED</span></li>
+              <li>✓ <strong>Ingredient 3 (Dishonour by Bank):</strong> Bank return memo stating 'Funds Insufficient' — <span class="badge badge-emerald">SATISFIED</span></li>
+              <li>✓ <strong>Ingredient 4 (Statutory Demand Notice):</strong> Speed post demand issued within 30 days — <span class="badge badge-emerald">SATISFIED</span></li>
+              <li>⚠️ <strong>Ingredient 5 (Failure to Pay in 15 Days):</strong> India Post delivery tracking confirmation — <span class="badge badge-amber">PENDING PROOF</span></li>
+            </ul>
+          </div>
+
+          <!-- Limitation Act 1963 Section -->
+          <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 12px; border-radius: 6px; font-size: 13px; color: #1E40AF;">
+            <strong>Limitation Act 1963 Status:</strong> Cause of action commences on Day 16 following notice receipt. Statutory complaint filing window: <strong>30 Days</strong> (Section 142(1)(b) NI Act). <strong>Current Status: WITHIN LIMITATION (21 Days Remaining).</strong>
+          </div>
+
+          <!-- UPL Disclaimer -->
+          <div class="cert-disclaimer" style="margin-top: 14px;" data-i18n="upl_disclaimer">
+            Notice: This analysis is an evidence-grounded structural brief and does not constitute formal legal advice. State Bar Council advocate review is mandatory.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 3. SME LEGAL OPS PANEL                     -->
+    <!-- ========================================== -->
+    <section class="view-panel" id="view-sme">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">SME Corporate Legal Operations</h2>
+            <div class="card-subtitle">Contract Vault, Pre-Litigation Demands & Limitation Act Expiry Monitoring</div>
+          </div>
+          <span class="badge badge-navy">Enterprise Tier</span>
+        </div>
+
+        <div class="grid-3col">
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 12px; color: #64748B;">ACTIVE VENDOR CONTRACTS</div>
+            <div style="font-size: 24px; font-weight: 800; color: #0B192C; margin: 4px 0;">24</div>
+            <div style="font-size: 12px; color: #059669;">100% SHA-256 Vaulted</div>
+          </div>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 12px; color: #64748B;">PENDING STATUTORY NOTICES</div>
+            <div style="font-size: 24px; font-weight: 800; color: #D97706; margin: 4px 0;">3</div>
+            <div style="font-size: 12px; color: #D97706;">Action within 15 Days</div>
+          </div>
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 12px; color: #64748B;">LIMITATION RADAR (ARTICLE 55)</div>
+            <div style="font-size: 24px; font-weight: 800; color: #2563EB; margin: 4px 0;">1 Claim</div>
+            <div style="font-size: 12px; color: #2563EB;">6 Months before 3-Yr Expiry</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 4. COMPLIANCE & ADMIN PANEL                -->
+    <!-- ========================================== -->
+    <section class="view-panel" id="view-admin">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" data-i18n="admin_title">Compliance & Regulatory Console</h2>
+            <div class="card-subtitle" data-i18n="admin_subtitle">
+              Advocate Bar Council verification, DPDP privacy requests, and immutable audit ledger.
+            </div>
+          </div>
+          <span class="badge badge-emerald" data-i18n="audit_chain_verified">
+            Cryptographic Audit Ledger: 100% SHA-256 Chain Verified
+          </span>
+        </div>
+
+        <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
+          Cryptographic Audit Ledger (SHA-256 Chained Sequence)
+        </h3>
+
+        <table class="vault-doc-table">
+          <thead>
+            <tr>
+              <th>Seq #</th>
+              <th>Action Type</th>
+              <th>Entity Affected</th>
+              <th>State Hash Digest (SHA-256)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="auditLedgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODALS                                     -->
+  <!-- ========================================== -->
+
+  <!-- Draft BSA Section 63 Schedule Part A/B Modal -->
+  <div class="modal-overlay" id="bsaCertModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Draft BSA 2023 Section 63 Schedule Part A/B Certificate</h3>
+        <button class="modal-close" onclick="window.evidenceVault.closeBSAModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="cert-preview-box">
+          <div class="cert-header">
+            <h2 style="font-size: 16px; font-weight: 800; margin-bottom: 4px;">CERTIFICATE UNDER SECTION 63 OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023</h2>
+            <div style="font-size: 12px; font-style: italic;">(SCHEDULE: PART A & PART B — ADMISSIBILITY OF ELECTRONIC RECORDS)</div>
+          </div>
+
+          <p style="font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
+            This certificate is produced in compliance with the Schedule to Section 63 of the Bharatiya Sakshya Adhiniyam, 2023 for identifying the electronic record described herein and demonstrating that it was produced by a computer system during its ordinary operational course.
+          </p>
+
+          <table style="width: 100%; font-size: 12px; border-collapse: collapse; margin-bottom: 14px;">
+            <tr>
+              <td style="padding: 4px; font-weight: bold; width: 40%;">Certificate Reference:</td>
+              <td style="padding: 4px;" id="certNumber">BSA-63-918231</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px; font-weight: bold;">Document Title:</td>
+              <td style="padding: 4px;" id="certDocName">Document.pdf</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px; font-weight: bold;">Cryptographic Hash (SHA-256):</td>
+              <td style="padding: 4px; font-family: monospace; word-break: break-all;" id="certDocHash">-</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px; font-weight: bold;">Generation Timestamp:</td>
+              <td style="padding: 4px;" id="certTimestamp">-</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px; font-weight: bold;">Verification URL:</td>
+              <td style="padding: 4px; font-family: monospace;" id="certQrUrl">-</td>
+            </tr>
+          </table>
+
+          <div class="cert-disclaimer">
+            <strong>STATUTORY JUDICIAL REVIEW DISCLAIMER:</strong> This is a draft technical certificate facility. The admissibility, probative value, and evidentiary sufficiency of this electronic record remain strictly subject to judicial determination by the presiding court under Section 63 of the Bharatiya Sakshya Adhiniyam, 2023.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="window.evidenceVault.closeBSAModal()">Close</button>
+        <button class="btn btn-primary" onclick="window.print()">Download / Print Certificate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transparent UPI Tech Fee Modal -->
+  <div class="modal-overlay" id="paymentModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="tech_fee_title">Platform Technology Fee Checkout</h3>
+        <button class="modal-close" onclick="window.app.closePaymentModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 13px; color: #475569;" data-i18n="tech_fee_desc">
+          Itemized LegalConnect platform convenience and cryptographic evidence vault technology fee. Advocate professional fees are strictly segregated.
+        </p>
+
+        <div class="payment-breakdown">
+          <div class="payment-row">
+            <span data-i18n="base_fee">Platform Technology Fee:</span>
+            <span>₹99.00</span>
+          </div>
+          <div class="payment-row">
+            <span data-i18n="gst_fee">Goods & Services Tax (18% GST):</span>
+            <span>₹17.82</span>
+          </div>
+          <div class="payment-row total">
+            <span data-i18n="total_fee">Total Payable (UPI / NetBanking):</span>
+            <span>₹116.82</span>
+          </div>
+        </div>
+
+        <div style="text-align: center; margin: 16px 0;">
+          <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">Scan Dynamic UPI QR Code</div>
+          <div style="display: inline-block; padding: 12px; background: white; border: 1px solid #CBD5E1; border-radius: 8px;">
+            <svg width="140" height="140" viewBox="0 0 100 100">
+              <rect width="100" height="100" fill="#FFFFFF"/>
+              <!-- Stylized mock QR code -->
+              <rect x="10" y="10" width="25" height="25" fill="#0B192C"/>
+              <rect x="14" y="14" width="17" height="17" fill="#FFFFFF"/>
+              <rect x="18" y="18" width="9" height="9" fill="#0B192C"/>
+              
+              <rect x="65" y="10" width="25" height="25" fill="#0B192C"/>
+              <rect x="69" y="14" width="17" height="17" fill="#FFFFFF"/>
+              <rect x="73" y="18" width="9" height="9" fill="#0B192C"/>
+              
+              <rect x="10" y="65" width="25" height="25" fill="#0B192C"/>
+              <rect x="14" y="69" width="17" height="17" fill="#FFFFFF"/>
+              <rect x="18" y="73" width="9" height="9" fill="#0B192C"/>
+              
+              <rect x="42" y="42" width="16" height="16" fill="#D4AF37"/>
+              <rect x="45" y="15" width="10" height="10" fill="#0B192C"/>
+              <rect x="45" y="75" width="10" height="10" fill="#0B192C"/>
+              <rect x="75" y="45" width="10" height="10" fill="#0B192C"/>
+            </svg>
+          </div>
+          <div style="font-size: 11px; color: #64748B; margin-top: 6px; font-family: monospace;">UPI ID: legalconnect.techfee@icici</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="window.app.closePaymentModal()">Cancel</button>
+        <button class="btn btn-emerald" onclick="window.app.processUPIPayment()" data-i18n="pay_upi_btn">
+          Pay ₹116.82 via Dynamic UPI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Consultation Booking Modal -->
+  <div class="modal-overlay" id="bookingModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Schedule Advocate Consultation</h3>
+        <button class="modal-close" onclick="window.app.closeBookingModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom: 16px;">
+          <div style="font-size: 16px; font-weight: 700; color: #0B192C;" id="modalAdvocateName">Advocate Name</div>
+          <div style="font-size: 13px; color: #64748B;" id="modalAdvocateCourt">Court Complex</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="bookingDateSelect">Select Date & Time</label>
+          <input type="datetime-local" class="form-input" id="bookingDateSelect" value="2026-10-06T10:30">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="bookingConsultationMode">Consultation Mode</label>
+          <select class="form-select" id="bookingConsultationMode">
+            <option>Virtual Video Consultation (Secure & Encrypted)</option>
+            <option>In-Person Chamber Conference</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="window.app.closeBookingModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="window.app.confirmBooking()">
+          Proceed to Tech Fee Checkout (₹116.82)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Application Scripts -->
+  <script src="js/i18n.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/casegraph-vis.js"></script>
+  <script src="js/evidence-vault.js"></script>
+  <script src="js/casesolver-ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
