@@ -38,9 +38,9 @@ class StorageService {
     this.maxBytes = config.MAX_UPLOAD_SIZE_BYTES;
 
     // S3 / MinIO Configuration
-    this.s3Endpoint = config.S3_ENDPOINT;
-    this.s3Bucket = config.S3_BUCKET;
     this.s3Region = config.S3_REGION || 'ap-south-1';
+    this.s3Endpoint = (config.S3_ENDPOINT && config.S3_ENDPOINT.trim()) || (this.driver === 's3' ? `https://s3.${this.s3Region}.amazonaws.com` : null);
+    this.s3Bucket = config.S3_BUCKET;
     this.s3AccessKey = config.S3_ACCESS_KEY_ID || config.S3_ACCESS_KEY;
     this.s3SecretKey = config.S3_SECRET_ACCESS_KEY || config.S3_SECRET_KEY;
 

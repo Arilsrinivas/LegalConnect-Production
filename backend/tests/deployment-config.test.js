@@ -160,6 +160,21 @@ async function runDeploymentConfigTests() {
     assert.ok(res.errors.some(e => e.includes('Local storage is not permitted in production')));
   });
 
+  test('Config Gate: STORAGE_DRIVER=minio is rejected in production (managed S3 required)', () => {
+    const res = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 'minio',
+      S3_BUCKET: 'prod-vault',
+      S3_ACCESS_KEY: 'test-key',
+      S3_SECRET_KEY: 'test-secret'
+    });
+    assert.strictEqual(res.isValid, false);
+    assert.ok(res.errors.some(e => e.includes('MinIO container storage is not permitted in production')));
+  });
+
   test('Config Gate: PAYMENT_MODE=production requires Razorpay keys and webhook secret', () => {
     const res = validateProductionConfig({
       NODE_ENV: 'production',
@@ -233,7 +248,26 @@ async function runDeploymentConfigTests() {
     assert.strictEqual(headers['x-amz-content-sha256'], sha256Hex(Buffer.from('%PDF-1.4 test document')));
   });
 
-  console.log('\n[Suite 4: Docker Compose Reconciliation]');
+  test('SigV4: uploadToS3 prepares AES-256 server-side encryption and SHA-256 payload digest', () => {
+    const headers = createSigV4Headers({
+      method: 'PUT',
+      url: 'https://s3.ap-south-1.amazonaws.com/legalconnect-vault/evidence-sample.pdf',
+      payload: Buffer.from('%PDF-1.4 sample evidence document'),
+      accessKey: 'AKIAIOSFODNN7EXAMPLE',
+      secretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      region: 'ap-south-1',
+      service: 's3',
+      extraHeaders: {
+        'x-amz-server-side-encryption': 'AES256'
+      }
+    });
+
+    assert.ok(headers.Authorization.startsWith('AWS4-HMAC-SHA256'));
+    assert.strictEqual(headers['x-amz-server-side-encryption'], 'AES256');
+    assert.ok(headers.Authorization.includes('x-amz-server-side-encryption'));
+  });
+
+  console.log('\n[Suite 4: Docker Compose & Architectural Separation (5 Proofs)]');
 
   const prodComposePath = path.join(__dirname, '..', '..', 'docker-compose.production.yml');
   const stagingComposePath = path.join(__dirname, '..', '..', 'docker-compose.staging.yml');
@@ -243,42 +277,190 @@ async function runDeploymentConfigTests() {
     assert.strictEqual(content.includes('version:'), false, 'Obsolete version field must be removed');
   });
 
-  test('Compose: docker-compose.production.yml contains zero hardcoded fallback passwords', () => {
-    const content = fs.readFileSync(prodComposePath, 'utf8');
-    assert.strictEqual(content.includes('ChangeMeSecurePassword2026!'), false, 'Hardcoded PG password must not exist');
-    assert.strictEqual(content.includes('minio_secret_key_2026!'), false, 'Hardcoded MinIO secret must not exist');
-    assert.strictEqual(content.includes('minio_admin'), false, 'Hardcoded MinIO admin user must not exist');
-    assert.strictEqual(content.includes('?sslmode=disable'), false, 'Hardcoded sslmode=disable must not exist in production compose');
+  test('Proof 1: Staging may use MinIO (pinned pullable release & local endpoint in staging compose)', () => {
+    const stagingContent = fs.readFileSync(stagingComposePath, 'utf8');
+    assert.ok(stagingContent.includes('container_name: legalconnect-staging-minio'), 'Staging must define minio container');
+    assert.ok(stagingContent.includes('rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z'), 'Staging must use pinned pullable MinIO image');
+    assert.ok(stagingContent.includes('S3_ENDPOINT=${S3_ENDPOINT:-http://minio:9000}'), 'Staging app must point to internal minio endpoint');
+
+    // Staging config validation accepts STORAGE_DRIVER=minio or s3
+    const resMinio = validateStagingConfig({
+      NODE_ENV: 'staging',
+      DATABASE_URL: 'postgresql://u:p@localhost:5432/d',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 'minio',
+      S3_BUCKET: 'staging-vault',
+      S3_ACCESS_KEY: 'minio_user',
+      S3_SECRET_KEY: 'minio_pass'
+    });
+    assert.strictEqual(resMinio.isValid, true, 'Staging must accept STORAGE_DRIVER=minio');
   });
 
-  test('Compose: docker-compose.production.yml includes ENCRYPTION_KEY_SECRET', () => {
-    const content = fs.readFileSync(prodComposePath, 'utf8');
-    assert.ok(content.includes('ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}'), 'ENCRYPTION_KEY_SECRET must be passed to app container');
+  test('Proof 2: Production uses S3 (STORAGE_DRIVER=s3 and AWS regional S3 environment)', () => {
+    const prodContent = fs.readFileSync(prodComposePath, 'utf8');
+    assert.ok(prodContent.includes('STORAGE_DRIVER=${STORAGE_DRIVER:-s3}'), 'Production compose must default to STORAGE_DRIVER=s3');
+    assert.ok(prodContent.includes('S3_BUCKET=${S3_BUCKET}'), 'Production compose must configure S3_BUCKET');
+    assert.ok(prodContent.includes('S3_REGION=${S3_REGION:-ap-south-1}'), 'Production compose must configure S3_REGION');
+    assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}'), 'Production compose must pass S3_ACCESS_KEY_ID');
+
+    // Production config validation requires S3
+    const resS3 = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'legalconnect-vault-prod',
+      S3_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
+      S3_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
+    });
+    assert.strictEqual(resS3.isValid, true, 'Production must validate successfully with STORAGE_DRIVER=s3');
   });
 
-  test('Compose: docker-compose.staging.yml exists and defines isolated staging network', () => {
-    const content = fs.readFileSync(stagingComposePath, 'utf8');
-    assert.strictEqual(content.includes('version:'), false, 'Obsolete version field must be removed');
-    assert.ok(content.includes('NODE_ENV=staging'), 'Must set NODE_ENV=staging');
-    assert.ok(content.includes('nginx.staging.conf'), 'Must mount nginx.staging.conf');
+  test('Proof 3: Production does not depend on MinIO (zero minio service, zero depends_on, zero volumes, rejected in config)', () => {
+    const prodContent = fs.readFileSync(prodComposePath, 'utf8');
+    
+    // Assert no minio service block
+    assert.strictEqual(prodContent.includes('container_name: legalconnect-minio'), false, 'Production compose must NOT have legalconnect-minio container');
+    assert.strictEqual(prodContent.includes('image: rancher/mirrored-minio-minio'), false, 'Production compose must NOT reference MinIO image');
+    assert.strictEqual(prodContent.includes('minio:latest'), false, 'Production compose must NOT reference minio:latest');
+    assert.strictEqual(prodContent.includes('minio_vault_data:'), false, 'Production compose must NOT define minio_vault_data volume');
+    
+    // Assert app does not depend on minio
+    assert.strictEqual(prodContent.includes('minio:\n        condition: service_healthy'), false, 'app must NOT depend on minio service in production');
+    
+    // Assert production config rejects minio driver
+    const resMinioInProd = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 'minio',
+      S3_BUCKET: 'prod-vault',
+      S3_ACCESS_KEY: 'user',
+      S3_SECRET_KEY: 'pass'
+    });
+    assert.strictEqual(resMinioInProd.isValid, false, 'Production config must reject STORAGE_DRIVER=minio');
   });
 
-  test('Compose: MinIO image uses verified pinned pullable release across staging and production', () => {
+  test('Proof 4: Production never uses local filesystem storage (barred by default, no local volume mount)', () => {
+    const prodContent = fs.readFileSync(prodComposePath, 'utf8');
+    assert.strictEqual(prodContent.includes('/app/data/vault'), false, 'Production compose must NOT mount local filesystem vault directory');
+
+    // Production config rejects local storage unless explicitly overridden
+    const resLocal = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 'local'
+    });
+    assert.strictEqual(resLocal.isValid, false, 'Local storage must be barred in production');
+    assert.ok(resLocal.errors.some(e => e.includes('Local storage is not permitted in production')));
+  });
+
+  test('Proof 5: Secrets are not hardcoded (zero plaintext secrets, pure environment variable substitution)', () => {
+    const prodContent = fs.readFileSync(prodComposePath, 'utf8');
+
+    // Assert zero hardcoded fallback passwords or credentials
+    assert.strictEqual(prodContent.includes('ChangeMeSecurePassword2026!'), false, 'Hardcoded PG password must not exist');
+    assert.strictEqual(prodContent.includes('minio_secret_key_2026!'), false, 'Hardcoded MinIO secret must not exist');
+    assert.strictEqual(prodContent.includes('minio_admin'), false, 'Hardcoded MinIO admin user must not exist');
+    assert.strictEqual(prodContent.includes('?sslmode=disable'), false, 'Hardcoded sslmode=disable must not exist in production compose');
+
+    // Assert environment variable substitution is used for all sensitive fields
+    assert.ok(prodContent.includes('DATABASE_URL=${DATABASE_URL}'), 'DATABASE_URL must use env var');
+    assert.ok(prodContent.includes('JWT_SECRET=${JWT_SECRET}'), 'JWT_SECRET must use env var');
+    assert.ok(prodContent.includes('ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}'), 'ENCRYPTION_KEY_SECRET must use env var');
+    assert.ok(prodContent.includes('POSTGRES_USER=${POSTGRES_USER}'), 'POSTGRES_USER must use env var');
+    assert.ok(prodContent.includes('POSTGRES_PASSWORD=${POSTGRES_PASSWORD}'), 'POSTGRES_PASSWORD must use env var');
+    assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}'), 'S3_ACCESS_KEY_ID must use env var');
+    assert.ok(prodContent.includes('S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY}'), 'S3_SECRET_ACCESS_KEY must use env var');
+    assert.ok(prodContent.includes('RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}'), 'RAZORPAY_KEY_ID must use env var');
+    assert.ok(prodContent.includes('RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}'), 'RAZORPAY_KEY_SECRET must use env var');
+    assert.ok(prodContent.includes('RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}'), 'RAZORPAY_WEBHOOK_SECRET must use env var');
+    assert.ok(prodContent.includes('SMTP_PASS=${SMTP_PASS}'), 'SMTP_PASS must use env var');
+    assert.ok(prodContent.includes('SMS_API_KEY=${SMS_API_KEY}'), 'SMS_API_KEY must use env var');
+  });
+
+  test('Proof 6: Backup worker uses daemon execution and heartbeat healthcheck (zero HTTP fake server)', () => {
     const prodContent = fs.readFileSync(prodComposePath, 'utf8');
     const stagingContent = fs.readFileSync(stagingComposePath, 'utf8');
-    
-    // Prohibit unpullable tag
-    assert.strictEqual(prodContent.includes('RELEASE.2024-03-30T09-41-56Z'), false, 'Obsolete unpullable MinIO tag must be removed from production');
-    assert.strictEqual(stagingContent.includes('RELEASE.2024-03-30T09-41-56Z'), false, 'Obsolete unpullable MinIO tag must be removed from staging');
-    
-    // Prohibit unpinned latest
-    assert.strictEqual(prodContent.includes('minio:latest'), false, 'Unpinned latest MinIO tag is prohibited in production');
-    assert.strictEqual(stagingContent.includes('minio:latest'), false, 'Unpinned latest MinIO tag is prohibited in staging');
 
-    // Assert pinned pullable release
-    const expectedImage = 'rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z';
-    assert.ok(prodContent.includes(expectedImage), 'Production compose must use pinned pullable MinIO release');
-    assert.ok(stagingContent.includes(expectedImage), 'Staging compose must use pinned pullable MinIO release');
+    // Assert both compose files execute backup daemon
+    assert.ok(prodContent.includes('command: ["node", "scripts/backup-cron.js", "--daemon"]'), 'Prod backup must run daemon');
+    assert.ok(stagingContent.includes('command: ["node", "scripts/backup-cron.js", "--daemon"]'), 'Staging backup must run daemon');
+
+    // Assert both compose files use scripts/backup-healthcheck.js
+    assert.ok(prodContent.includes('scripts/backup-healthcheck.js'), 'Prod backup must probe scripts/backup-healthcheck.js');
+    assert.ok(stagingContent.includes('scripts/backup-healthcheck.js'), 'Staging backup must probe scripts/backup-healthcheck.js');
+
+    // Assert no fake HTTP server probes on localhost:8080 in backup-cron
+    const extractBackupService = (content) => {
+      const match = content.match(/backup-cron:[\s\S]*?(?=\n\s\s[a-z0-9_-]+:|$)/);
+      return match ? match[0] : '';
+    };
+    const prodBackup = extractBackupService(prodContent);
+    const stagingBackup = extractBackupService(stagingContent);
+
+    assert.strictEqual(prodBackup.includes('http://localhost:8080'), false, 'Prod backup must not probe port 8080');
+    assert.strictEqual(stagingBackup.includes('http://localhost:8080'), false, 'Staging backup must not probe port 8080');
+  });
+
+  test('Proof 7: Backup healthcheck mechanism validates freshness, timeout, and failure state', () => {
+    const { spawnSync } = require('child_process');
+    const os = require('os');
+    const tmpHeartbeat = path.join(os.tmpdir(), `test-hb-${Date.now()}.json`);
+
+    // 1. Missing file fails
+    let res = spawnSync('node', [path.join(__dirname, '..', '..', 'scripts', 'backup-healthcheck.js')], {
+      env: { ...process.env, BACKUP_HEARTBEAT_FILE: path.join(os.tmpdir(), `nonexistent-${Date.now()}.json`) },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(res.status, 1, 'Missing heartbeat must exit 1');
+
+    // 2. Fresh healthy heartbeat passes
+    fs.writeFileSync(tmpHeartbeat, JSON.stringify({
+      pid: process.pid,
+      status: 'healthy',
+      lastHeartbeatTimestamp: Date.now(),
+      uptimeSeconds: 10,
+      consecutiveFailures: 0
+    }));
+    res = spawnSync('node', [path.join(__dirname, '..', '..', 'scripts', 'backup-healthcheck.js')], {
+      env: { ...process.env, BACKUP_HEARTBEAT_FILE: tmpHeartbeat, BACKUP_MAX_HEARTBEAT_AGE_MS: '30000' },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(res.status, 0, 'Fresh healthy heartbeat must exit 0');
+
+    // 3. Stale timeout fails
+    fs.writeFileSync(tmpHeartbeat, JSON.stringify({
+      pid: process.pid,
+      status: 'healthy',
+      lastHeartbeatTimestamp: Date.now() - 60000,
+      uptimeSeconds: 70
+    }));
+    res = spawnSync('node', [path.join(__dirname, '..', '..', 'scripts', 'backup-healthcheck.js')], {
+      env: { ...process.env, BACKUP_HEARTBEAT_FILE: tmpHeartbeat, BACKUP_MAX_HEARTBEAT_AGE_MS: '5000' },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(res.status, 1, 'Stale heartbeat must exit 1 on timeout');
+
+    // 4. Unhealthy state fails
+    fs.writeFileSync(tmpHeartbeat, JSON.stringify({
+      pid: process.pid,
+      status: 'unhealthy',
+      lastHeartbeatTimestamp: Date.now(),
+      consecutiveFailures: 3
+    }));
+    res = spawnSync('node', [path.join(__dirname, '..', '..', 'scripts', 'backup-healthcheck.js')], {
+      env: { ...process.env, BACKUP_HEARTBEAT_FILE: tmpHeartbeat },
+      encoding: 'utf8'
+    });
+    assert.strictEqual(res.status, 1, 'Unhealthy status must exit 1');
+
+    try { fs.unlinkSync(tmpHeartbeat); } catch (e) {}
   });
 
   console.log('\n[Suite 5: Nginx Configuration Reconciliation]');

@@ -89,18 +89,20 @@ function createSigV4Headers({
 
 /**
  * Upload object to S3 / MinIO via REST PUT
+ * Enforces AES-256 server-side encryption at rest (x-amz-server-side-encryption: AES256)
  */
 async function uploadToS3({
-  endpoint = 'http://localhost:9000',
+  endpoint,
   bucket,
   objectKey,
   buffer,
   contentType = 'application/octet-stream',
   accessKey,
   secretKey,
-  region = 'ap-south-1'
+  region = 'ap-south-1',
+  extraHeaders = {}
 }) {
-  const cleanEndpoint = endpoint.replace(/\/+$/, '');
+  const cleanEndpoint = (endpoint && endpoint.trim()) ? endpoint.replace(/\/+$/, '') : `https://s3.${region}.amazonaws.com`;
   const url = `${cleanEndpoint}/${bucket}/${objectKey.replace(/^\/+/, '')}`;
 
   const headers = createSigV4Headers({
@@ -113,7 +115,9 @@ async function uploadToS3({
     service: 's3',
     extraHeaders: {
       'content-type': contentType,
-      'content-length': String(buffer.length)
+      'content-length': String(buffer.length),
+      'x-amz-server-side-encryption': 'AES256',
+      ...extraHeaders
     }
   });
 
@@ -140,14 +144,15 @@ async function uploadToS3({
  * Fetch object from S3 / MinIO via REST GET
  */
 async function getFromS3({
-  endpoint = 'http://localhost:9000',
+  endpoint,
   bucket,
   objectKey,
   accessKey,
   secretKey,
-  region = 'ap-south-1'
+  region = 'ap-south-1',
+  extraHeaders = {}
 }) {
-  const cleanEndpoint = endpoint.replace(/\/+$/, '');
+  const cleanEndpoint = (endpoint && endpoint.trim()) ? endpoint.replace(/\/+$/, '') : `https://s3.${region}.amazonaws.com`;
   const url = `${cleanEndpoint}/${bucket}/${objectKey.replace(/^\/+/, '')}`;
 
   const headers = createSigV4Headers({
@@ -157,7 +162,8 @@ async function getFromS3({
     accessKey,
     secretKey,
     region,
-    service: 's3'
+    service: 's3',
+    extraHeaders
   });
 
   const response = await fetch(url, {
@@ -178,14 +184,15 @@ async function getFromS3({
  * Delete object from S3 / MinIO via REST DELETE
  */
 async function deleteFromS3({
-  endpoint = 'http://localhost:9000',
+  endpoint,
   bucket,
   objectKey,
   accessKey,
   secretKey,
-  region = 'ap-south-1'
+  region = 'ap-south-1',
+  extraHeaders = {}
 }) {
-  const cleanEndpoint = endpoint.replace(/\/+$/, '');
+  const cleanEndpoint = (endpoint && endpoint.trim()) ? endpoint.replace(/\/+$/, '') : `https://s3.${region}.amazonaws.com`;
   const url = `${cleanEndpoint}/${bucket}/${objectKey.replace(/^\/+/, '')}`;
 
   const headers = createSigV4Headers({
@@ -195,7 +202,8 @@ async function deleteFromS3({
     accessKey,
     secretKey,
     region,
-    service: 's3'
+    service: 's3',
+    extraHeaders
   });
 
   const response = await fetch(url, {

@@ -1,6 +1,6 @@
 # ============================================================================
 # LEGALCONNECT PUBLIC PRODUCTION DOCKER STACK
-# Services: App • PostgreSQL 16 • MinIO Private Vault • Nginx Gateway • Backup Cron
+# Services: App • PostgreSQL 16 • Managed AWS S3 (External) • Nginx Gateway • Backup Cron
 # Standard: Compose v2 • Zero Hardcoded Secrets • Non-Root App • Strict Health Checks
 # ============================================================================
 
@@ -12,8 +12,6 @@ networks:
 
 volumes:
   postgres_data:
-    driver: local
-  minio_vault_data:
     driver: local
   backup_snapshots:
     driver: local
@@ -34,9 +32,8 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}
       - STORAGE_DRIVER=${STORAGE_DRIVER:-s3}
-      - STORAGE_DIR=/app/data/vault
       - S3_BUCKET=${S3_BUCKET}
-      - S3_ENDPOINT=${S3_ENDPOINT}
+      - S3_ENDPOINT=${S3_ENDPOINT:-}
       - S3_REGION=${S3_REGION:-ap-south-1}
       - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}
       - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY}
@@ -54,14 +51,10 @@ services:
       - SMS_GATEWAY_URL=${SMS_GATEWAY_URL}
       - SMS_API_KEY=${SMS_API_KEY}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://legalconnect.in,https://www.legalconnect.in}
-    volumes:
-      - minio_vault_data:/app/data/vault
     networks:
       - legalconnect-internal
     depends_on:
       postgres:
-        condition: service_healthy
-      minio:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
@@ -90,26 +83,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # 3. S3-Compatible Object Store for Private Evidence Documents (MinIO)
-  minio:
-    image: rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z
-    container_name: legalconnect-minio
-    restart: unless-stopped
-    environment:
-      - MINIO_ROOT_USER=${S3_ACCESS_KEY_ID}
-      - MINIO_ROOT_PASSWORD=${S3_SECRET_ACCESS_KEY}
-    command: server /data --console-address ":9001"
-    volumes:
-      - minio_vault_data:/data
-    networks:
-      - legalconnect-internal
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-
-  # 4. Automated Cold Backup & Snapshot Rotation Service
+  # 3. Automated Cold Backup & Snapshot Rotation Service
   backup-cron:
     build:
       context: .
@@ -120,7 +94,8 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=${DATABASE_URL}
       - MAX_BACKUPS_RETAINED=${MAX_BACKUPS_RETAINED:-30}
-    command: ["node", "-e", "setInterval(() => require('./scripts/backup-cron').runScheduledBackup().catch(console.error), 24*60*60*1000); require('./scripts/backup-cron').runScheduledBackup().catch(console.error);"]
+      - BACKUP_HEARTBEAT_FILE=/tmp/backup-worker-heartbeat.json
+    command: ["node", "scripts/backup-cron.js", "--daemon"]
     volumes:
       - backup_snapshots:/app/database/backups
     networks:
@@ -128,8 +103,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "scripts/backup-healthcheck.js"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
-  # 5. Reverse Proxy Gateway (Nginx with TLS Termination & Rate Limiting)
+  # 4. Reverse Proxy Gateway (Nginx with TLS Termination & Rate Limiting)
   nginx:
     image: nginx:1.25-alpine
     container_name: legalconnect-nginx

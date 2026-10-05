@@ -112,7 +112,8 @@ services:
       - NODE_ENV=staging
       - DATABASE_URL=postgresql://${POSTGRES_USER:-legalconnect_stage}:${POSTGRES_PASSWORD:-stage_secure_password_2026}@postgres:5432/${POSTGRES_DB:-legalconnect_staging}?sslmode=disable
       - MAX_BACKUPS_RETAINED=7
-    command: ["node", "-e", "setInterval(() => require('./scripts/backup-cron').runScheduledBackup().catch(console.error), 24*60*60*1000); require('./scripts/backup-cron').runScheduledBackup().catch(console.error);"]
+      - BACKUP_HEARTBEAT_FILE=/tmp/backup-worker-heartbeat.json
+    command: ["node", "scripts/backup-cron.js", "--daemon"]
     volumes:
       - staging_backup_snapshots:/app/database/backups
     networks:
@@ -120,6 +121,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "scripts/backup-healthcheck.js"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # 5. Staging Reverse Proxy (Nginx HTTP 80 - No TLS Certificates Required)
   nginx:
@@ -135,3 +142,9 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

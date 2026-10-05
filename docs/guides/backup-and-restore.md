@@ -49,7 +49,7 @@ node database/restore.js "database/backups/legalconnect-backup-2026-10-04T15-01-
 
 ### 3.2 Integrity Verification & Dependency Ordering
 1. **SHA-256 Validation**: Recomputes the SHA-256 digest of the data payload and verifies it against the snapshot manifest to ensure zero corruption or tampering.
-2. **Schema Verification**: Runs migrations (`database/migrate.js`) to guarantee all 37 tables exist before ingestion.
+2. **Schema Verification**: Runs migrations (`database/migrate.js`) to guarantee all 37 application tables (+1 `schema_migrations` tracking table = 38 total tables) exist before ingestion.
 3. **Dependency Ordering**: Inserts data according to relational foreign key hierarchies:
    - Priority 1: `users`, `auth_credentials`, `advocates`, `source_registry`
    - Priority 2: `authoritative_documents`, `authority_relationships`, `statutory_provisions`, `citations`
@@ -72,4 +72,4 @@ In production cloud environments (AWS, GCP, or on-premise):
 2. **Offsite Replication**: Sync `database/backups/` to an encrypted, immutable object store bucket (e.g. AWS S3 with Object Lock or GCS Bucket Retention Policy).
 3. **RTO & RPO Targets**:
    - **Recovery Point Objective (RPO)**: <= 24 hours (snapshot), with write-ahead logs providing point-in-time recovery.
-   - **Recovery Time Objective (RTO)**: < 15 minutes to fully restore 37 tables.
+   - **Recovery Time Objective (RTO)**: < 15 minutes to fully restore 38 tables.

@@ -142,6 +142,13 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS auth_credentials (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    password_hash VARCHAR(255) NOT NULL,
+    salt VARCHAR(64) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS advocates (
     id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     bar_enrolment_no VARCHAR(64) UNIQUE NOT NULL,
@@ -173,6 +180,22 @@ CREATE TABLE IF NOT EXISTS bar_enrolments (
 -- 3. MATTERS & CASEGRAPH PERSISTENT KNOWLEDGE TOPOLOGY
 -- ============================================================================
 
+CREATE TABLE IF NOT EXISTS intake_records (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id),
+    narrative_text TEXT NOT NULL,
+    language VARCHAR(10) NOT NULL DEFAULT 'en',
+    jurisdiction_state VARCHAR(64),
+    jurisdiction_district VARCHAR(64),
+    matter_type matter_type_enum,
+    extracted_claims JSONB DEFAULT '[]'::jsonb,
+    extracted_parties JSONB DEFAULT '[]'::jsonb,
+    governing_statutes JSONB DEFAULT '[]'::jsonb,
+    plain_language_summary TEXT,
+    recommended_courts JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS matters (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     reference_number VARCHAR(32) UNIQUE NOT NULL,
@@ -196,6 +219,15 @@ CREATE TABLE IF NOT EXISTS matter_participants (
     participant_role VARCHAR(64) NOT NULL,
     joined_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_matter_user UNIQUE (matter_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS matter_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID NOT NULL REFERENCES matters(id) ON DELETE CASCADE,
+    sender_user_id UUID NOT NULL REFERENCES users(id),
+    message_text TEXT NOT NULL,
+    is_confidential BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS case_graph_nodes (
@@ -526,6 +558,18 @@ CREATE TABLE IF NOT EXISTS evidence_requests (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS appointments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    matter_id UUID REFERENCES matters(id),
+    litigant_user_id UUID NOT NULL REFERENCES users(id),
+    advocate_user_id UUID NOT NULL REFERENCES users(id),
+    scheduled_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    duration_minutes INT NOT NULL DEFAULT 30,
+    status VARCHAR(32) NOT NULL DEFAULT 'CONFIRMED',
+    meeting_link VARCHAR(512),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ============================================================================
 -- 12. PAYMENTS ABSTRACTION & RAZORPAY / UPI RECONCILIATION
 -- ============================================================================
@@ -565,6 +609,17 @@ CREATE TABLE IF NOT EXISTS refund_records (
 -- ============================================================================
 -- 13. OMNICHANNEL NOTIFICATIONS, SECURITY EVENTS & ADVOCATE REVIEWS
 -- ============================================================================
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    matter_id UUID REFERENCES matters(id),
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    notification_type VARCHAR(64) NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
 
 CREATE TABLE IF NOT EXISTS notification_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -623,6 +678,11 @@ CREATE INDEX IF NOT EXISTS idx_authoritative_docs_ident ON authoritative_documen
 CREATE INDEX IF NOT EXISTS idx_authoritative_docs_hash ON authoritative_documents(content_sha256);
 CREATE INDEX IF NOT EXISTS idx_authority_rel_source ON authority_relationships(source_doc_id);
 CREATE INDEX IF NOT EXISTS idx_authority_rel_target ON authority_relationships(target_doc_id);
+CREATE INDEX IF NOT EXISTS idx_intake_user ON intake_records(user_id);
+CREATE INDEX IF NOT EXISTS idx_matter_messages_matter ON matter_messages(matter_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_matter ON appointments(matter_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_litigant ON appointments(litigant_user_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_advocate ON appointments(advocate_user_id);
 CREATE INDEX IF NOT EXISTS idx_matter_tasks_matter ON matter_tasks(matter_id, status);
 CREATE INDEX IF NOT EXISTS idx_matter_tasks_assigned ON matter_tasks(assigned_to_user_id);
 CREATE INDEX IF NOT EXISTS idx_matter_deadlines_matter ON matter_deadlines(matter_id, deadline_date);
@@ -630,6 +690,7 @@ CREATE INDEX IF NOT EXISTS idx_lawyer_instructions_matter ON lawyer_instructions
 CREATE INDEX IF NOT EXISTS idx_evidence_requests_matter ON evidence_requests(matter_id, status);
 CREATE INDEX IF NOT EXISTS idx_payment_orders_matter ON payment_orders(matter_id, status);
 CREATE INDEX IF NOT EXISTS idx_payment_orders_ref ON payment_orders(order_reference);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_notification_logs_user ON notification_logs(user_id, delivery_status);
 CREATE INDEX IF NOT EXISTS idx_security_events_type ON security_events(event_type, severity);
 CREATE INDEX IF NOT EXISTS idx_case_solver_reviews_matter ON case_solver_reviews(matter_id);

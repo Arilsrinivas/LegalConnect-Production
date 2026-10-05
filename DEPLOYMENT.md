@@ -42,9 +42,9 @@ Internet Clients (HTTPS 443 / HTTP 80 redirect)
   • Ephemeral signed download tokens (HMAC-SHA256)
   • Graceful shutdown (SIGTERM / SIGINT with 10s drain)
        │                                     │
-       ▼ (TLS Encrypted: sslmode=require)    ▼ (AWS SigV4 REST)
-[ Remote PostgreSQL 16 HA Cluster ]     [ Enterprise S3 Vault ]
-(Managed AWS RDS / GCP Cloud SQL)       (AWS S3 / Private MinIO)
+       ▼ (TLS Encrypted: sslmode=require)    ▼ (AWS SigV4 HTTPS, SSE-AES256)
+[ Remote PostgreSQL 16 HA Cluster ]     [ Managed AWS S3 Private Vault ]
+(Managed AWS RDS / GCP Cloud SQL)       (AWS S3 ap-south-1, SSE-AES256, Private)
        │
        ▼
 [ Automated Cold Backup Service ] (Rolling 30-day SHA-256 snapshots)
@@ -207,16 +207,83 @@ All production and staging configuration parameters are documented below. **No s
 
 ---
 
-## 6. Object Storage & Evidence Vault Verification
+## 6. Object Storage & Evidence Vault Architecture
 
-LegalConnect implements an S3-compatible private object storage abstraction:
-1. **Container Image Pinned Specification**: Staging and containerized deployments use `rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z` (SHA-256 digest `sha256:e8dc751a74e9d353b86f18bbf227de1aa327bedb9102c0d202467c4e7e0a4f90`). This is an official bit-for-bit mirrored release of upstream MinIO community edition maintained by SUSE/Rancher that resolves Docker Hub public pull access restrictions and upstream tag deprecation, preserving 100% S3 REST API, CLI syntax, and storage semantics.
-2. **Private by Default**: Buckets and objects are never made public.
-3. **Streaming SHA-256 Hashing**: Every document is cryptographically fingerprinted upon receipt; the digest is recorded in `document_hashes` and integrated into the CaseGraph.
-4. **Anti-Polyglot & Anti-Executable Defenses**: Magic bytes inspection rejects PE executables (`MZ`), Linux ELF (`.ELF`), shell scripts (`#!/bin`), and PHP scripts disguised as PDFs or images.
-5. **Ephemeral Signed Access**: Direct access is gated by HMAC-SHA256 tokens expiring in 15 minutes (`/evidence/:id/download?token=...`).
-6. **Soft-Delete Lifecycle**: Deletion under DPDP Act Section 12 soft-deletes the record, returns HTTP 410 Gone on subsequent access, and maintains an immutable audit trail.
-7. **Dual Resilience**: In live deployments, files are uploaded to S3/MinIO via pure Node.js AWS SigV4 REST client; an offline/hybrid local mirror ensures resilience if the object store is temporarily unreachable.
+LegalConnect implements a strict architectural separation between **Staging** and **Production** object storage:
+
+### 6.1. Staging vs. Production Storage Separation
+| Dimension | Staging Environment (`docker-compose.staging.yml`) | Production Environment (`docker-compose.production.yml`) |
+| :--- | :--- | :--- |
+| **Storage Architecture** | Local self-contained MinIO container | Managed Cloud Object Storage (AWS S3 Reference Implementation) |
+| **Driver Configuration** | `STORAGE_DRIVER=s3` / `minio` (targeting `http://minio:9000`) | `STORAGE_DRIVER=s3` (targeting `https://s3.ap-south-1.amazonaws.com`) |
+| **Container Service** | Container `legalconnect-staging-minio` running pinned image | **No MinIO container deployed**. Zero containerized storage dependency. |
+| **Container Image** | `rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z` | N/A (Cloud managed service) |
+| **Public Internet Exposure** | Strictly internal bridge network (`legalconnect-staging-net`) | Direct outbound HTTPS to AWS S3 via AWS Signature V4 |
+| **Encryption at Rest** | Local container volume AES-256 | AWS Server-Side Encryption (`x-amz-server-side-encryption: AES256`) |
+| **Credentials & Activation** | Pre-seeded local staging credentials | AWS IAM User/Role credentials (`EXTERNAL_ACTIVATION_REQUIRED`) |
+
+### 6.2. Production AWS S3 Security & Regulatory Controls
+1. **AWS Signature Version 4 (SigV4)**: Pure Node.js REST client (`backend/src/storage/s3Client.js`) signs all HTTP PUT, GET, and DELETE requests using native Node.js crypto (`createHmac`, SHA-256). Zero heavy SDK dependencies.
+2. **Private Bucket by Default**: AWS S3 *Block Public Access* is fully enabled (all four settings `true`). The bucket has no public read/write access.
+3. **Encryption at Rest (SSE-AES256)**: Every `PutObject` call automatically includes `x-amz-server-side-encryption: AES256`, enforcing server-side encryption with AWS managed AES-256 keys.
+4. **Streaming SHA-256 Evidence Fingerprint**: Every file uploaded is hashed in real time with SHA-256. The digest is stored in `document_hashes`, verified in the audit ledger, and embedded into draft certificates under Bharatiya Sakshya Adhiniyam, 2023 Section 63.
+5. **Anti-Polyglot & Anti-Executable Inspection**: Pre-upload magic byte analysis validates true file headers against declared MIME types, immediately intercepting and rejecting Windows PE executables (`MZ`), Linux ELF binaries (`.ELF`), shell scripts (`#!/bin`), and PHP scripts.
+6. **Ephemeral Signed Download Tokens**: Litigant and advocate downloads are secured via short-lived HMAC-SHA256 tokens expiring in 15 minutes (`GET /api/v1/evidence/:id/download?token=...`). No raw S3 URLs or persistent public links are ever exposed to clients.
+7. **S3 Object Versioning & Tamper-Evident Retention**: Bucket versioning protects against accidental overwrites or malicious tampering.
+8. **Deletion & Legal Hold Lifecycle (DPDP Act Sec 12)**: User-requested erasure initiates soft deletion, returning HTTP 410 Gone to clients while archiving records for the statutory 7-year legal hold period.
+9. **Audit Logging**: All storage actions (`OBJECT_STORAGE_PUT`, `OBJECT_STORAGE_GET`, `OBJECT_STORAGE_DELETE`) generate immutable rows in the `audit_ledger` with cryptographic state chain hashes.
+10. **Zero Committed Credentials**: Production credentials remain externalized via environment variables. If live AWS IAM credentials are pending, the system marks storage as `EXTERNAL_ACTIVATION_REQUIRED`.
+
+### 6.3. AWS S3 Least-Privilege IAM Policy
+Attach the following least-privilege IAM policy to the dedicated LegalConnect production IAM user/role:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LegalConnectVaultLeastPrivilegeAccess",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::legalconnect-evidence-vault-production-blr",
+        "arn:aws:s3:::legalconnect-evidence-vault-production-blr/*"
+      ]
+    },
+    {
+      "Sid": "EnforceEncryptionAtRest",
+      "Effect": "Deny",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::legalconnect-evidence-vault-production-blr/*",
+      "Condition": {
+        "StringNotEquals": {
+          "s3:x-amz-server-side-encryption": "AES256"
+        }
+      }
+    },
+    {
+      "Sid": "EnforceTLSRequestsOnly",
+      "Effect": "Deny",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::legalconnect-evidence-vault-production-blr",
+        "arn:aws:s3:::legalconnect-evidence-vault-production-blr/*"
+      ],
+      "Condition": {
+        "Bool": {
+          "aws:SecureTransport": "false"
+        }
+      }
+    }
+  ]
+}
+```
 
 ---
 

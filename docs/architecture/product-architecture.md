@@ -40,7 +40,7 @@ flowchart TD
         PostgresDB[("PostgreSQL 16\nRelational Entities & Audit Ledger")]
         GraphDB[("CaseGraph Store\n(PostgreSQL pg_graph / Neo4j Engine)")]
         VectorStore[("Vector Embeddings\n(pgvector - India Code & e-SCR)")]
-        EncryptedS3[("Encrypted Document Vault\n(S3 / MinIO - AES-256-GCM)")]
+        EncryptedS3[("Encrypted Document Vault\n(AWS S3 Prod / MinIO Staging - SSE-AES256)")]
         RedisCache[("Redis 7\nSessions, Rate Limits & Pub/Sub")]
     end
 
@@ -164,7 +164,7 @@ sequenceDiagram
 | **Primary Relational Store** | **PostgreSQL 16** | ACID compliance for legal matters, strict foreign key constraints, JSONB support for flexible legal documents, robust row-level security (RLS). |
 | **Vector Search Extension** | **pgvector (PostgreSQL extension)** | Co-locates vector embeddings of Indian statutes (India Code) and judgments (e-SCR) directly inside the relational database, avoiding dual-database sync complexity. |
 | **Graph Modeling** | **Relational Adjacency / PostgreSQL CTEs + pg_graph** | Provides reliable, transactional graph queries for CaseGraph nodes and edges while preserving strict ACID guarantees with zero operational overhead of a separate graph cluster in Phase 1. |
-| **Object Storage** | **AWS S3 / MinIO (S3 Compatible)** | Private bucket policy, AES-256-GCM encryption at rest, pre-signed URLs with expiring tokens, object locking for legal hold. |
+| **Object Storage** | **Managed AWS S3 (Production) / MinIO (Staging S3-Compatible)** | Private bucket policy, SSE-AES256 encryption at rest, pre-signed expiring tokens (15m), object versioning, 7-year legal hold. Production strictly avoids containerized MinIO or local filesystem storage. |
 | **Caching & Pub/Sub** | **Redis 7** | Sub-millisecond session validation, API rate-limiting tokens, WebSocket event broadcast for live matter timeline and messaging. |
 | **Document Processing & Crypto** | **Node.js Crypto / Python hashlib & PyMuPDF** | Hardware-accelerated SHA-256 hash generation, PDF digital stamping, and Section 63 certificate layout generation. |
 

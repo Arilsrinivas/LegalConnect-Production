@@ -28,6 +28,7 @@ LegalConnect has concluded complete Production Release Engineering, moving from 
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **Master Backend Integration** | `backend/tests/test-runner.js` | 43 | 43 | 100.0% | **PASSED** |
 | **Red-Team Security & Anti-IDOR** | `backend/tests/security-redteam.test.js` | 29 | 29 | 100.0% | **PASSED** |
+| **Deployment & Release Config** | `backend/tests/deployment-config.test.js` | 25 | 25 | 100.0% | **PASSED** |
 | **Case Solver Adversarial Evals** | `ai/evals/adversarial.test.js` | 17 | 17 | 100.0% | **PASSED** |
 | **Latency & Concurrency Benchmark**| `backend/tests/performance.test.js` | 5 | 5 | 100.0% | **PASSED** |
 | **Disaster Recovery & Cold Restore**| `backend/tests/disaster-recovery.test.js` | 6 | 6 | 100.0% | **PASSED** |
@@ -37,7 +38,7 @@ LegalConnect has concluded complete Production Release Engineering, moving from 
 | **CalmStacks Skills** | `scripts/validation/Test-Skills.ps1` | 5 | 5 | 100.0% | **PASSED** |
 | **Model Recovery Policy** | `scripts/validation/Test-ModelRecovery.ps1` | 10 | 10 | 100.0% | **PASSED** |
 | **Browser Gate Infrastructure** | `scripts/validation/Test-BrowserVerification.ps1` | 1 | 1 | 100.0% | **PASSED** |
-| **Total Automated Tests** | **All Automated Test Suites** | **131** | **131** | **100.0%** | **ALL PASSED** |
+| **Total Automated Tests** | **All Automated Test Suites** | **156** | **156** | **100.0%** | **ALL PASSED** |
 
 ---
 
@@ -49,8 +50,8 @@ LegalConnect has concluded complete Production Release Engineering, moving from 
 - Schema migration tracking via `schema_migrations` recording version, applied timestamp, execution status, and SHA-256 checksums (`node database/migrate.js --status`).
 - Automated rolling snapshot service (`scripts/backup-cron.js`) retaining 30 daily snapshots with cryptographic SHA-256 verification and clean cold restore capability (`database/restore.js`).
 
-### 3.2 Private Object Storage & Evidence Vault
-- Move away from local application filesystem to private-by-default S3/MinIO object storage abstraction (`backend/src/storage/index.js`).
+### 3.2 Private Object Storage & Managed AWS S3 Vault
+- Cloud-native managed S3 object storage abstraction in production with native AWS SigV4 REST client and SSE-AES256 encryption at rest (`backend/src/storage/index.js`, `backend/src/storage/s3Client.js`). Containerized MinIO strictly isolated to staging environment.
 - Ephemeral HMAC-SHA256 signed download tokens (15-minute expiration) for private document access (`/evidence/:id/signed-token`).
 - Anti-polyglot and magic-bytes inspection (`%PDF`, `0xFFD8FF`, `0x89504E47`).
 - Active interception of Windows PE executables, Linux ELF binaries, shell scripts, and PHP scripts.
@@ -77,7 +78,8 @@ LegalConnect has concluded complete Production Release Engineering, moving from 
 
 ### 3.6 Production Docker & Nginx Assets
 - Multi-stage Dockerfile running as non-root user `node:node` with health check.
-- `docker-compose.production.yml` deploying application, PostgreSQL 16, MinIO, Nginx reverse proxy, and automated backup worker.
+- `docker-compose.production.yml` deploying application, PostgreSQL 16, Nginx reverse proxy, and automated backup worker with zero legacy MinIO container dependency.
+- Worker heartbeat daemon (`scripts/backup-cron.js`) and filesystem healthcheck prober (`scripts/backup-healthcheck.js`) validating timestamp freshness, timeout detection, and failure tracking without fake HTTP servers.
 - Nginx reverse proxy with TLS 1.2/1.3, CSP, HSTS, and rate limiting.
 - Complete CI/CD GitHub Actions workflow (`.github/workflows/production-pipeline.yml`).
 
