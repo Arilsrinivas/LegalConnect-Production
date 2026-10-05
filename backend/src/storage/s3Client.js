@@ -23,6 +23,7 @@ function createSigV4Headers({
   payload,
   accessKey,
   secretKey,
+  sessionToken = null,
   region = 'ap-south-1',
   service = 's3',
   extraHeaders = {}
@@ -40,6 +41,10 @@ function createSigV4Headers({
     'x-amz-content-sha256': payloadHash,
     ...extraHeaders
   };
+
+  if (sessionToken) {
+    headers['x-amz-security-token'] = sessionToken;
+  }
 
   // 1. Canonical Headers
   const headerKeys = Object.keys(headers).map(k => k.toLowerCase()).sort();
@@ -99,6 +104,7 @@ async function uploadToS3({
   contentType = 'application/octet-stream',
   accessKey,
   secretKey,
+  sessionToken = null,
   region = 'ap-south-1',
   extraHeaders = {}
 }) {
@@ -111,6 +117,7 @@ async function uploadToS3({
     payload: buffer,
     accessKey,
     secretKey,
+    sessionToken,
     region,
     service: 's3',
     extraHeaders: {
@@ -149,6 +156,7 @@ async function getFromS3({
   objectKey,
   accessKey,
   secretKey,
+  sessionToken = null,
   region = 'ap-south-1',
   extraHeaders = {}
 }) {
@@ -161,6 +169,7 @@ async function getFromS3({
     payload: null,
     accessKey,
     secretKey,
+    sessionToken,
     region,
     service: 's3',
     extraHeaders
@@ -189,6 +198,7 @@ async function deleteFromS3({
   objectKey,
   accessKey,
   secretKey,
+  sessionToken = null,
   region = 'ap-south-1',
   extraHeaders = {}
 }) {
@@ -201,6 +211,7 @@ async function deleteFromS3({
     payload: null,
     accessKey,
     secretKey,
+    sessionToken,
     region,
     service: 's3',
     extraHeaders

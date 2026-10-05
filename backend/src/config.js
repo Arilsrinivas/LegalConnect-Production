@@ -40,13 +40,18 @@ function validateProductionConfig(env = process.env) {
   const storageDriver = (env.STORAGE_DRIVER || 's3').toLowerCase();
   const s3AccessKey = env.S3_ACCESS_KEY_ID || env.S3_ACCESS_KEY;
   const s3SecretKey = env.S3_SECRET_ACCESS_KEY || env.S3_SECRET_KEY;
+  const s3Endpoint = env.S3_ENDPOINT;
+  const isAwsS3 = !s3Endpoint || !s3Endpoint.trim() || s3Endpoint.includes('amazonaws.com');
 
   if (storageDriver === 'minio') {
     errors.push('MinIO container storage is not permitted in production. Production must use managed S3-compatible cloud object storage (STORAGE_DRIVER=s3).');
   } else if (storageDriver === 's3') {
     if (!env.S3_BUCKET) errors.push('S3_BUCKET is required for s3 object storage driver.');
-    if (!s3AccessKey) errors.push('S3_ACCESS_KEY_ID (or S3_ACCESS_KEY) is required for s3 object storage driver.');
-    if (!s3SecretKey) errors.push('S3_SECRET_ACCESS_KEY (or S3_SECRET_KEY) is required for s3 object storage driver.');
+    if (!isAwsS3) {
+      if (!s3AccessKey) errors.push('S3_ACCESS_KEY_ID (or S3_ACCESS_KEY) is required for custom S3-compatible object storage driver.');
+      if (!s3SecretKey) errors.push('S3_SECRET_ACCESS_KEY (or S3_SECRET_KEY) is required for custom S3-compatible object storage driver.');
+    }
+    // Note: When targeting AWS S3 in production, static keys are not required; IAM role authentication via IMDSv2 is enforced.
   } else if (storageDriver === 'local' && env.ALLOW_LOCAL_STORAGE_IN_PRODUCTION !== 'true') {
     errors.push('Local storage is not permitted in production unless ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true is explicitly set.');
   } else if (storageDriver !== 'local') {

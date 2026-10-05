@@ -15,6 +15,9 @@ const path = require('path');
 const { validateProductionConfig, validateStagingConfig } = require('../src/config');
 const { createSigV4Headers, sha256Hex } = require('../src/storage/s3Client');
 const storageService = require('../src/storage');
+const { StorageService } = require('../src/storage');
+const { ImdsCredentialProvider } = require('../src/storage/imdsCredentials');
+const http = require('http');
 
 async function runDeploymentConfigTests() {
   console.log('================================================================');
@@ -122,26 +125,43 @@ async function runDeploymentConfigTests() {
     assert.ok(res.errors.some(e => e.includes('ENCRYPTION_KEY_SECRET')));
   });
 
-  test('Config Gate: STORAGE_DRIVER=s3 requires S3_BUCKET and credentials', () => {
-    const resMissing = validateProductionConfig({
+  test('Config Gate: STORAGE_DRIVER=s3 requires S3_BUCKET; static keys only required for custom S3 endpoints', () => {
+    // Missing S3_BUCKET fails even for AWS S3
+    const resMissingBucket = validateProductionConfig({
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
       JWT_SECRET: 'a'.repeat(32),
       ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
       STORAGE_DRIVER: 's3'
     });
-    assert.strictEqual(resMissing.isValid, false);
-    assert.ok(resMissing.errors.some(e => e.includes('S3_BUCKET')));
-    assert.ok(resMissing.errors.some(e => e.includes('S3_ACCESS_KEY_ID')));
+    assert.strictEqual(resMissingBucket.isValid, false);
+    assert.ok(resMissingBucket.errors.some(e => e.includes('S3_BUCKET')));
+    // In production AWS S3, static access keys are NOT required (IAM role via IMDSv2 is used)
+    assert.strictEqual(resMissingBucket.errors.some(e => e.includes('S3_ACCESS_KEY_ID')), false);
 
-    // Test with S3_ACCESS_KEY and S3_SECRET_KEY aliases
+    // Custom S3-compatible endpoint in production DOES require static credentials
+    const resCustomMissing = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'custom-vault',
+      S3_ENDPOINT: 'http://custom-s3.internal:9000'
+    });
+    assert.strictEqual(resCustomMissing.isValid, false);
+    assert.ok(resCustomMissing.errors.some(e => e.includes('S3_ACCESS_KEY_ID')));
+    assert.ok(resCustomMissing.errors.some(e => e.includes('S3_SECRET_ACCESS_KEY')));
+
+    // Test with S3_ACCESS_KEY and S3_SECRET_KEY aliases on custom endpoint
     const resWithAliases = validateProductionConfig({
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
       JWT_SECRET: 'a'.repeat(32),
       ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
       STORAGE_DRIVER: 's3',
-      S3_BUCKET: 'prod-vault',
+      S3_BUCKET: 'custom-vault',
+      S3_ENDPOINT: 'http://custom-s3.internal:9000',
       S3_ACCESS_KEY: 'my-access-key',
       S3_SECRET_KEY: 'my-secret-key'
     });
@@ -302,9 +322,9 @@ async function runDeploymentConfigTests() {
     assert.ok(prodContent.includes('STORAGE_DRIVER=${STORAGE_DRIVER:-s3}'), 'Production compose must default to STORAGE_DRIVER=s3');
     assert.ok(prodContent.includes('S3_BUCKET=${S3_BUCKET}'), 'Production compose must configure S3_BUCKET');
     assert.ok(prodContent.includes('S3_REGION=${S3_REGION:-ap-south-1}'), 'Production compose must configure S3_REGION');
-    assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}'), 'Production compose must pass S3_ACCESS_KEY_ID');
+    assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID'), 'Production compose must pass S3_ACCESS_KEY_ID');
 
-    // Production config validation requires S3
+    // Production config validation requires S3 with IAM role (zero static keys required)
     const resS3 = validateProductionConfig({
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
@@ -312,10 +332,9 @@ async function runDeploymentConfigTests() {
       ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
       STORAGE_DRIVER: 's3',
       S3_BUCKET: 'legalconnect-vault-prod',
-      S3_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
-      S3_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
+      S3_ENDPOINT: 'https://s3.ap-south-1.amazonaws.com'
     });
-    assert.strictEqual(resS3.isValid, true, 'Production must validate successfully with STORAGE_DRIVER=s3');
+    assert.strictEqual(resS3.isValid, true, 'Production must validate successfully with STORAGE_DRIVER=s3 and IAM role');
   });
 
   test('Proof 3: Production does not depend on MinIO (zero minio service, zero depends_on, zero volumes, rejected in config)', () => {
@@ -375,8 +394,8 @@ async function runDeploymentConfigTests() {
     assert.ok(prodContent.includes('ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}'), 'ENCRYPTION_KEY_SECRET must use env var');
     assert.ok(prodContent.includes('POSTGRES_USER=${POSTGRES_USER}'), 'POSTGRES_USER must use env var');
     assert.ok(prodContent.includes('POSTGRES_PASSWORD=${POSTGRES_PASSWORD}'), 'POSTGRES_PASSWORD must use env var');
-    assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID}'), 'S3_ACCESS_KEY_ID must use env var');
-    assert.ok(prodContent.includes('S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY}'), 'S3_SECRET_ACCESS_KEY must use env var');
+    assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID'), 'S3_ACCESS_KEY_ID must use env var');
+    assert.ok(prodContent.includes('S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY'), 'S3_SECRET_ACCESS_KEY must use env var');
     assert.ok(prodContent.includes('RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}'), 'RAZORPAY_KEY_ID must use env var');
     assert.ok(prodContent.includes('RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}'), 'RAZORPAY_KEY_SECRET must use env var');
     assert.ok(prodContent.includes('RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}'), 'RAZORPAY_WEBHOOK_SECRET must use env var');
@@ -506,6 +525,246 @@ async function runDeploymentConfigTests() {
 
     const keys = walkDir(path.join(__dirname, '..', '..'));
     assert.strictEqual(keys.length, 0, `No private keys must be committed (found: ${keys.join(', ')})`);
+  });
+
+  console.log('\n[Suite 6: AWS S3 IAM Role & EC2 IMDSv2 Credential Provider Tests]');
+
+  // Mock IMDSv2 HTTP Server Helper
+  function createMockImdsServer(handler) {
+    return new Promise((resolve) => {
+      const server = http.createServer(handler);
+      server.listen(0, '127.0.0.1', () => {
+        const port = server.address().port;
+        const endpoint = `http://127.0.0.1:${port}`;
+        resolve({
+          endpoint,
+          close: () => new Promise(res => server.close(res))
+        });
+      });
+    });
+  }
+
+  await testAsync('IMDSv2: AWS S3 + IAM-role credential path acquires temporary STS credentials and generates SigV4 with session token', async () => {
+    const mockToken = 'mock-imds-token-abc-123';
+    const mockRole = 'LegalConnectProductionEC2Role';
+    const mockCreds = {
+      Code: 'Success',
+      LastUpdated: '2026-10-05T10:00:00Z',
+      Type: 'AWS-HMAC',
+      AccessKeyId: 'ASIA_MOCK_ACCESS_KEY_ID',
+      SecretAccessKey: 'mock_secret_access_key_999',
+      Token: 'mock_sts_session_token_xyz888',
+      Expiration: new Date(Date.now() + 3600000).toISOString()
+    };
+
+    const mock = await createMockImdsServer((req, res) => {
+      if (req.method === 'PUT' && req.url === '/latest/api/token') {
+        const ttl = req.headers['x-aws-ec2-metadata-token-ttl-seconds'];
+        assert.ok(ttl, 'Must provide x-aws-ec2-metadata-token-ttl-seconds header');
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end(mockToken);
+      } else if (req.method === 'GET' && req.url === '/latest/meta-data/iam/security-credentials/') {
+        assert.strictEqual(req.headers['x-aws-ec2-metadata-token'], mockToken);
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end(`${mockRole}\n`);
+      } else if (req.method === 'GET' && req.url === `/latest/meta-data/iam/security-credentials/${mockRole}`) {
+        assert.strictEqual(req.headers['x-aws-ec2-metadata-token'], mockToken);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(mockCreds));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+
+    try {
+      const provider = new ImdsCredentialProvider({ endpoint: mock.endpoint });
+      const svc = new StorageService({
+        driver: 's3',
+        s3Endpoint: 'https://s3.ap-south-1.amazonaws.com',
+        s3Bucket: 'legalconnect-vault-prod',
+        imdsProvider: provider
+      });
+
+      assert.strictEqual(svc.isAwsS3(), true);
+      const creds = await svc.getStorageCredentials();
+      assert.strictEqual(creds.accessKey, 'ASIA_MOCK_ACCESS_KEY_ID');
+      assert.strictEqual(creds.secretKey, 'mock_secret_access_key_999');
+      assert.strictEqual(creds.sessionToken, 'mock_sts_session_token_xyz888');
+
+      // Verify SigV4 header signing with session token
+      const headers = createSigV4Headers({
+        method: 'PUT',
+        url: 'https://s3.ap-south-1.amazonaws.com/legalconnect-vault-prod/evidence.pdf',
+        payload: Buffer.from('%PDF-1.4 test'),
+        accessKey: creds.accessKey,
+        secretKey: creds.secretKey,
+        sessionToken: creds.sessionToken,
+        region: 'ap-south-1',
+        service: 's3'
+      });
+
+      assert.ok(headers.Authorization.startsWith('AWS4-HMAC-SHA256'));
+      assert.strictEqual(headers['x-amz-security-token'], 'mock_sts_session_token_xyz888');
+      assert.ok(headers.Authorization.includes('x-amz-security-token'));
+    } finally {
+      await mock.close();
+    }
+  });
+
+  await testAsync('IMDSv2: MinIO + static credentials path ignores IMDS and returns static keys', async () => {
+    const svc = new StorageService({
+      driver: 's3',
+      s3Endpoint: 'http://minio:9000',
+      s3Bucket: 'staging-vault',
+      s3AccessKey: 'minio_user',
+      s3SecretKey: 'minio_secret'
+    });
+
+    assert.strictEqual(svc.isAwsS3(), false);
+    const creds = await svc.getStorageCredentials();
+    assert.strictEqual(creds.accessKey, 'minio_user');
+    assert.strictEqual(creds.secretKey, 'minio_secret');
+    assert.strictEqual(creds.sessionToken, null);
+  });
+
+  test('IMDSv2: Missing static credentials in production AWS mode passes validation but custom S3 fails', () => {
+    // AWS S3 mode in production does NOT require static keys
+    const resAws = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'prod-vault',
+      S3_ENDPOINT: 'https://s3.ap-south-1.amazonaws.com'
+    });
+    assert.strictEqual(resAws.isValid, true);
+
+    // Custom S3 endpoint in production REQUIRES static keys
+    const resCustom = validateProductionConfig({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db?sslmode=require',
+      JWT_SECRET: 'a'.repeat(32),
+      ENCRYPTION_KEY_SECRET: 'b'.repeat(32),
+      STORAGE_DRIVER: 's3',
+      S3_BUCKET: 'prod-vault',
+      S3_ENDPOINT: 'http://custom-s3.local:9000'
+    });
+    assert.strictEqual(resCustom.isValid, false);
+    assert.ok(resCustom.errors.some(e => e.includes('S3_ACCESS_KEY_ID')));
+    assert.ok(resCustom.errors.some(e => e.includes('S3_SECRET_ACCESS_KEY')));
+  });
+
+  await testAsync('IMDSv2: Credential refresh and expiration handling (automatic renewal within 5-min buffer)', async () => {
+    let credentialFetchCount = 0;
+    let expirationOffsetMs = 2 * 60 * 1000; // 2 minutes from now (< 5 min buffer)
+
+    const mock = await createMockImdsServer((req, res) => {
+      if (req.method === 'PUT' && req.url === '/latest/api/token') {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('token-for-refresh');
+      } else if (req.method === 'GET' && req.url === '/latest/meta-data/iam/security-credentials/') {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('LegalConnectProductionEC2Role\n');
+      } else if (req.method === 'GET' && req.url.includes('/security-credentials/LegalConnectProductionEC2Role')) {
+        credentialFetchCount++;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          Code: 'Success',
+          AccessKeyId: `AKIA_REFRESH_${credentialFetchCount}`,
+          SecretAccessKey: `secret_${credentialFetchCount}`,
+          Token: `token_${credentialFetchCount}`,
+          Expiration: new Date(Date.now() + expirationOffsetMs).toISOString()
+        }));
+      } else {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+
+    try {
+      const provider = new ImdsCredentialProvider({ endpoint: mock.endpoint });
+
+      // First fetch: returns creds expiring in 2 mins (< REFRESH_BUFFER_MS of 5 mins)
+      const creds1 = await provider.getCredentials();
+      assert.strictEqual(credentialFetchCount, 1);
+      assert.strictEqual(creds1.accessKeyId, 'AKIA_REFRESH_1');
+
+      // Second call: because expiration (2m) is within 5-minute buffer, provider refreshes automatically
+      const creds2 = await provider.getCredentials();
+      assert.strictEqual(credentialFetchCount, 2);
+      assert.strictEqual(creds2.accessKeyId, 'AKIA_REFRESH_2');
+
+      // Now set expiration to 1 hour (> 5 min buffer)
+      expirationOffsetMs = 60 * 60 * 1000;
+      provider.clearCache();
+
+      const creds3 = await provider.getCredentials();
+      assert.strictEqual(credentialFetchCount, 3);
+      assert.strictEqual(creds3.accessKeyId, 'AKIA_REFRESH_3');
+
+      // Subsequent call: valid cached credentials used, no extra IMDS request
+      const creds4 = await provider.getCredentials();
+      assert.strictEqual(credentialFetchCount, 3, 'Should use cached credentials when outside refresh buffer');
+      assert.strictEqual(creds4.accessKeyId, 'AKIA_REFRESH_3');
+    } finally {
+      await mock.close();
+    }
+  });
+
+  await testAsync('IMDSv2: Failure handling when IMDS returns errors or times out', async () => {
+    // Subcase A: HTTP 403 Forbidden from token endpoint (strict IMDSv2 enforcement)
+    const mockForbidden = await createMockImdsServer((req, res) => {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+    });
+
+    try {
+      const provider = new ImdsCredentialProvider({ endpoint: mockForbidden.endpoint });
+      await assert.rejects(
+        async () => await provider.getCredentials(),
+        /IMDSv2 token acquisition failed \(HTTP 403\)\. Unauthenticated IMDSv1 fallback is prohibited\./
+      );
+    } finally {
+      await mockForbidden.close();
+    }
+
+    // Subcase B: Empty role list (no IAM role attached)
+    const mockNoRole = await createMockImdsServer((req, res) => {
+      if (req.method === 'PUT') {
+        res.writeHead(200);
+        res.end('token');
+      } else {
+        res.writeHead(200);
+        res.end('');
+      }
+    });
+
+    try {
+      const provider = new ImdsCredentialProvider({ endpoint: mockNoRole.endpoint });
+      await assert.rejects(
+        async () => await provider.getCredentials(),
+        /No IAM role attached to EC2 instance/
+      );
+    } finally {
+      await mockNoRole.close();
+    }
+
+    // Subcase C: Network timeout
+    const mockTimeout = await createMockImdsServer((req, res) => {
+      // Do not respond; induce timeout
+    });
+
+    try {
+      const provider = new ImdsCredentialProvider({ endpoint: mockTimeout.endpoint, timeoutMs: 100 });
+      await assert.rejects(
+        async () => await provider.getCredentials(),
+        /IMDSv2 request timed out/
+      );
+    } finally {
+      await mockTimeout.close();
+    }
   });
 
   console.log('\n================================================================');

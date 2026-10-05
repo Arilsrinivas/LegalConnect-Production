@@ -189,8 +189,8 @@ All production and staging configuration parameters are documented below. **No s
 | `S3_BUCKET` | Storage | **Yes** (if S3) | String | S3 bucket name for private evidence documents. |
 | `S3_ENDPOINT` | Storage | No | URI (e.g. `http://minio:9000`) | S3 endpoint; defaults to AWS regional endpoint if omitted. |
 | `S3_REGION` | Storage | No | `ap-south-1` | AWS S3 region. |
-| `S3_ACCESS_KEY_ID` | Storage | **Yes** (if S3) | String | S3 access key (accepts alias `S3_ACCESS_KEY`). |
-| `S3_SECRET_ACCESS_KEY` | Storage | **Yes** (if S3) | String | S3 secret key (accepts alias `S3_SECRET_KEY`). |
+| `S3_ACCESS_KEY_ID` | Storage | Conditional | String | S3 access key (accepts alias `S3_ACCESS_KEY`). Only required for custom S3/MinIO; EC2 uses IAM role via IMDSv2. |
+| `S3_SECRET_ACCESS_KEY` | Storage | Conditional | String | S3 secret key (accepts alias `S3_SECRET_KEY`). Only required for custom S3/MinIO; EC2 uses IAM role via IMDSv2. |
 | `MAX_UPLOAD_SIZE_BYTES` | Storage | No | `26214400` (25 MB) | Maximum permitted file upload size. |
 | `PAYMENT_MODE` | Payment | Yes | `production` / `sandbox` | Payment gateway mode. If credentials absent, marks `EXTERNAL_ACTIVATION_REQUIRED`. |
 | `RAZORPAY_KEY_ID` | Payment | Conditional | `rzp_live_...` | Live Razorpay key ID (mandatory if `PAYMENT_MODE=production`). |
@@ -220,22 +220,24 @@ LegalConnect implements a strict architectural separation between **Staging** an
 | **Container Image** | `rancher/mirrored-minio-minio:RELEASE.2023-07-07T07-13-57Z` | N/A (Cloud managed service) |
 | **Public Internet Exposure** | Strictly internal bridge network (`legalconnect-staging-net`) | Direct outbound HTTPS to AWS S3 via AWS Signature V4 |
 | **Encryption at Rest** | Local container volume AES-256 | AWS Server-Side Encryption (`x-amz-server-side-encryption: AES256`) |
-| **Credentials & Activation** | Pre-seeded local staging credentials | AWS IAM User/Role credentials (`EXTERNAL_ACTIVATION_REQUIRED`) |
+| **Credentials & Authentication** | Pre-seeded static credentials (`minio_user`/`minio_password`) | **EC2 IAM Role (`LegalConnectProductionEC2Role`) via IMDSv2** (Zero static keys) |
 
 ### 6.2. Production AWS S3 Security & Regulatory Controls
-1. **AWS Signature Version 4 (SigV4)**: Pure Node.js REST client (`backend/src/storage/s3Client.js`) signs all HTTP PUT, GET, and DELETE requests using native Node.js crypto (`createHmac`, SHA-256). Zero heavy SDK dependencies.
-2. **Private Bucket by Default**: AWS S3 *Block Public Access* is fully enabled (all four settings `true`). The bucket has no public read/write access.
-3. **Encryption at Rest (SSE-AES256)**: Every `PutObject` call automatically includes `x-amz-server-side-encryption: AES256`, enforcing server-side encryption with AWS managed AES-256 keys.
-4. **Streaming SHA-256 Evidence Fingerprint**: Every file uploaded is hashed in real time with SHA-256. The digest is stored in `document_hashes`, verified in the audit ledger, and embedded into draft certificates under Bharatiya Sakshya Adhiniyam, 2023 Section 63.
-5. **Anti-Polyglot & Anti-Executable Inspection**: Pre-upload magic byte analysis validates true file headers against declared MIME types, immediately intercepting and rejecting Windows PE executables (`MZ`), Linux ELF binaries (`.ELF`), shell scripts (`#!/bin`), and PHP scripts.
-6. **Ephemeral Signed Download Tokens**: Litigant and advocate downloads are secured via short-lived HMAC-SHA256 tokens expiring in 15 minutes (`GET /api/v1/evidence/:id/download?token=...`). No raw S3 URLs or persistent public links are ever exposed to clients.
-7. **S3 Object Versioning & Tamper-Evident Retention**: Bucket versioning protects against accidental overwrites or malicious tampering.
-8. **Deletion & Legal Hold Lifecycle (DPDP Act Sec 12)**: User-requested erasure initiates soft deletion, returning HTTP 410 Gone to clients while archiving records for the statutory 7-year legal hold period.
-9. **Audit Logging**: All storage actions (`OBJECT_STORAGE_PUT`, `OBJECT_STORAGE_GET`, `OBJECT_STORAGE_DELETE`) generate immutable rows in the `audit_ledger` with cryptographic state chain hashes.
-10. **Zero Committed Credentials**: Production credentials remain externalized via environment variables. If live AWS IAM credentials are pending, the system marks storage as `EXTERNAL_ACTIVATION_REQUIRED`.
+1. **AWS EC2 IMDSv2 IAM Role Authentication**: Production EC2 instances authenticate using the attached IAM role `LegalConnectProductionEC2Role`. Temporary STS credentials (`AccessKeyId`, `SecretAccessKey`, `Token`) are obtained via EC2 Instance Metadata Service Version 2 (`PUT /latest/api/token`). Unauthenticated IMDSv1 fallback is strictly prohibited. Credentials are automatically rotated with a 5-minute pre-expiration buffer.
+2. **AWS Signature Version 4 (SigV4)**: Pure Node.js REST client (`backend/src/storage/s3Client.js`) signs all HTTP PUT, GET, and DELETE requests using native Node.js crypto (`createHmac`, SHA-256), seamlessly integrating `x-amz-security-token` for temporary session credentials. Zero heavy AWS SDK dependencies.
+3. **Zero Static AWS Credentials in Production**: Long-lived access keys (`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`) are prohibited in production against AWS S3, mitigating key leakage risks. Static keys remain supported only for local staging MinIO environments.
+4. **Zero-Logging Credential Security**: Credentials and raw IMDS metadata responses are never printed to console or logs; only sanitized audit logs (role name and expiration timestamp) are emitted.
+5. **Private Bucket by Default**: AWS S3 *Block Public Access* is fully enabled (all four settings `true`). The bucket has no public read/write access.
+6. **Encryption at Rest (SSE-AES256)**: Every `PutObject` call automatically includes `x-amz-server-side-encryption: AES256`, enforcing server-side encryption with AWS managed AES-256 keys.
+7. **Streaming SHA-256 Evidence Fingerprint**: Every file uploaded is hashed in real time with SHA-256. The digest is stored in `document_hashes`, verified in the audit ledger, and embedded into draft certificates under Bharatiya Sakshya Adhiniyam, 2023 Section 63.
+8. **Anti-Polyglot & Anti-Executable Inspection**: Pre-upload magic byte analysis validates true file headers against declared MIME types, immediately intercepting and rejecting Windows PE executables (`MZ`), Linux ELF binaries (`.ELF`), shell scripts (`#!/bin`), and PHP scripts.
+9. **Ephemeral Signed Download Tokens**: Litigant and advocate downloads are secured via short-lived HMAC-SHA256 tokens expiring in 15 minutes (`GET /api/v1/evidence/:id/download?token=...`). No raw S3 URLs or persistent public links are ever exposed to clients.
+10. **S3 Object Versioning & Tamper-Evident Retention**: Bucket versioning protects against accidental overwrites or malicious tampering.
+11. **Deletion & Legal Hold Lifecycle (DPDP Act Sec 12)**: User-requested erasure initiates soft deletion, returning HTTP 410 Gone to clients while archiving records for the statutory 7-year legal hold period.
+12. **Audit Logging**: All storage actions (`OBJECT_STORAGE_PUT`, `OBJECT_STORAGE_GET`, `OBJECT_STORAGE_DELETE`) generate immutable rows in the `audit_ledger` with cryptographic state chain hashes.
 
 ### 6.3. AWS S3 Least-Privilege IAM Policy
-Attach the following least-privilege IAM policy to the dedicated LegalConnect production IAM user/role:
+Attach the following least-privilege IAM policy to the EC2 instance role `LegalConnectProductionEC2Role`:
 
 ```json
 {

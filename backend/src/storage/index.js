@@ -12,6 +12,12 @@ const crypto = require('crypto');
 const config = require('../config');
 const logger = require('../logger');
 const { uploadToS3, getFromS3, deleteFromS3 } = require('./s3Client');
+const { defaultProvider, ImdsCredentialProvider } = require('./imdsCredentials');
+
+function isAwsS3Endpoint(endpoint) {
+  if (!endpoint || !endpoint.trim()) return true;
+  return endpoint.toLowerCase().includes('amazonaws.com');
+}
 
 // Magic bytes definitions for anti-spoofing & anti-polyglot detection
 const MAGIC_SIGNATURES = [
@@ -31,21 +37,57 @@ const MALICIOUS_SIGNATURES = [
 ];
 
 class StorageService {
-  constructor() {
-    this.driver = config.STORAGE_DRIVER || 'local';
-    this.localStorageDir = path.resolve(config.STORAGE_DIR || path.join(__dirname, '..', '..', 'data', 'vault'));
-    this.signingSecret = config.JWT_SECRET;
-    this.maxBytes = config.MAX_UPLOAD_SIZE_BYTES;
+  constructor(options = {}) {
+    this.driver = options.driver || config.STORAGE_DRIVER || 'local';
+    this.localStorageDir = path.resolve(options.storageDir || config.STORAGE_DIR || path.join(__dirname, '..', '..', 'data', 'vault'));
+    this.signingSecret = options.jwtSecret || config.JWT_SECRET;
+    this.maxBytes = options.maxBytes || config.MAX_UPLOAD_SIZE_BYTES;
 
     // S3 / MinIO Configuration
-    this.s3Region = config.S3_REGION || 'ap-south-1';
-    this.s3Endpoint = (config.S3_ENDPOINT && config.S3_ENDPOINT.trim()) || (this.driver === 's3' ? `https://s3.${this.s3Region}.amazonaws.com` : null);
-    this.s3Bucket = config.S3_BUCKET;
-    this.s3AccessKey = config.S3_ACCESS_KEY_ID || config.S3_ACCESS_KEY;
-    this.s3SecretKey = config.S3_SECRET_ACCESS_KEY || config.S3_SECRET_KEY;
+    this.s3Region = options.s3Region || config.S3_REGION || 'ap-south-1';
+    this.s3Endpoint = options.s3Endpoint !== undefined 
+      ? options.s3Endpoint 
+      : ((config.S3_ENDPOINT && config.S3_ENDPOINT.trim()) || (this.driver === 's3' ? `https://s3.${this.s3Region}.amazonaws.com` : null));
+    this.s3Bucket = options.s3Bucket || config.S3_BUCKET;
+    this.s3AccessKey = options.s3AccessKey || config.S3_ACCESS_KEY_ID || config.S3_ACCESS_KEY;
+    this.s3SecretKey = options.s3SecretKey || config.S3_SECRET_ACCESS_KEY || config.S3_SECRET_KEY;
+    this.imdsProvider = options.imdsProvider || defaultProvider;
 
     // Ensure local directory exists for storage or mirror caching
     fs.mkdirSync(this.localStorageDir, { recursive: true });
+  }
+
+  isAwsS3() {
+    return isAwsS3Endpoint(this.s3Endpoint);
+  }
+
+  /**
+   * Acquire credentials for object storage.
+   * Enforces IMDSv2 IAM role credentials for AWS S3 with automatic rotation.
+   * Enforces static credentials for local/custom S3-compatible endpoints (e.g. MinIO).
+   */
+  async getStorageCredentials() {
+    if (!['s3', 'minio'].includes(this.driver)) {
+      return null;
+    }
+
+    if (this.isAwsS3()) {
+      const creds = await this.imdsProvider.getCredentials();
+      return {
+        accessKey: creds.accessKeyId,
+        secretKey: creds.secretAccessKey,
+        sessionToken: creds.sessionToken
+      };
+    } else {
+      if (!this.s3AccessKey || !this.s3SecretKey) {
+        throw new Error('Static S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required for custom S3-compatible storage.');
+      }
+      return {
+        accessKey: this.s3AccessKey,
+        secretKey: this.s3SecretKey,
+        sessionToken: null
+      };
+    }
   }
 
   /**
@@ -107,20 +149,24 @@ class StorageService {
     let remoteStorageStatus = 'LOCAL_CACHED';
 
     // In remote S3/MinIO mode, upload to S3 endpoint if configured
-    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3AccessKey && this.s3SecretKey) {
+    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3Bucket) {
       try {
-        await uploadToS3({
-          endpoint: this.s3Endpoint,
-          bucket: this.s3Bucket,
-          objectKey,
-          buffer,
-          contentType: declaredMime || 'application/octet-stream',
-          accessKey: this.s3AccessKey,
-          secretKey: this.s3SecretKey,
-          region: this.s3Region
-        });
-        remoteStorageStatus = 'S3_STORED';
-        logger.info(`[S3 Storage] Successfully uploaded ${objectKey} to bucket ${this.s3Bucket}`);
+        const creds = await this.getStorageCredentials();
+        if (creds && creds.accessKey && creds.secretKey) {
+          await uploadToS3({
+            endpoint: this.s3Endpoint,
+            bucket: this.s3Bucket,
+            objectKey,
+            buffer,
+            contentType: declaredMime || 'application/octet-stream',
+            accessKey: creds.accessKey,
+            secretKey: creds.secretKey,
+            sessionToken: creds.sessionToken,
+            region: this.s3Region
+          });
+          remoteStorageStatus = 'S3_STORED';
+          logger.info(`[S3 Storage] Successfully uploaded ${objectKey} to bucket ${this.s3Bucket}`);
+        }
       } catch (s3Err) {
         logger.warn(`[S3 Storage] S3 upload failed; using local vault mirror: ${s3Err.message}`);
         remoteStorageStatus = 'LOCAL_FALLBACK';
@@ -159,18 +205,22 @@ class StorageService {
     }
 
     // If S3/MinIO is configured, try remote fetch first
-    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3AccessKey && this.s3SecretKey) {
+    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3Bucket) {
       try {
-        const s3Buffer = await getFromS3({
-          endpoint: this.s3Endpoint,
-          bucket: this.s3Bucket,
-          objectKey,
-          accessKey: this.s3AccessKey,
-          secretKey: this.s3SecretKey,
-          region: this.s3Region
-        });
-        if (s3Buffer && s3Buffer.length > 0) {
-          return s3Buffer;
+        const creds = await this.getStorageCredentials();
+        if (creds && creds.accessKey && creds.secretKey) {
+          const s3Buffer = await getFromS3({
+            endpoint: this.s3Endpoint,
+            bucket: this.s3Bucket,
+            objectKey,
+            accessKey: creds.accessKey,
+            secretKey: creds.secretKey,
+            sessionToken: creds.sessionToken,
+            region: this.s3Region
+          });
+          if (s3Buffer && s3Buffer.length > 0) {
+            return s3Buffer;
+          }
         }
       } catch (s3Err) {
         logger.warn(`[S3 Storage] Remote S3 get failed; checking local vault mirror: ${s3Err.message}`);
@@ -237,16 +287,20 @@ class StorageService {
    */
   async deleteObject(objectKey, actorId, reason = 'Litigant requested deletion under DPDP Sec 12') {
     // If S3/MinIO is configured, delete remote object
-    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3AccessKey && this.s3SecretKey) {
+    if (['s3', 'minio'].includes(this.driver) && this.s3Endpoint && this.s3Bucket) {
       try {
-        await deleteFromS3({
-          endpoint: this.s3Endpoint,
-          bucket: this.s3Bucket,
-          objectKey,
-          accessKey: this.s3AccessKey,
-          secretKey: this.s3SecretKey,
-          region: this.s3Region
-        });
+        const creds = await this.getStorageCredentials();
+        if (creds && creds.accessKey && creds.secretKey) {
+          await deleteFromS3({
+            endpoint: this.s3Endpoint,
+            bucket: this.s3Bucket,
+            objectKey,
+            accessKey: creds.accessKey,
+            secretKey: creds.secretKey,
+            sessionToken: creds.sessionToken,
+            region: this.s3Region
+          });
+        }
       } catch (s3Err) {
         logger.warn(`[S3 Storage] Remote S3 delete warning: ${s3Err.message}`);
       }
@@ -270,4 +324,9 @@ class StorageService {
 
 const storageService = new StorageService();
 
+storageService.StorageService = StorageService;
+storageService.isAwsS3Endpoint = isAwsS3Endpoint;
+
 module.exports = storageService;
+module.exports.StorageService = StorageService;
+module.exports.isAwsS3Endpoint = isAwsS3Endpoint;
