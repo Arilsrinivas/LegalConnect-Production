@@ -388,32 +388,86 @@ class LegalConnectAPI {
   }
 
   // 7. Evidence Vault & BSA 2023 Sec 63 Certificates
-  async uploadEvidence(matterId, formData) {
+  async uploadDocument(matterId, formData) {
     const headers = {};
     if (this.token) {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
-    const response = await fetch(`${API_BASE}/matters/${matterId}/evidence/upload`, {
+    const response = await fetch(`${API_BASE}/matters/${matterId}/documents`, {
       method: 'POST',
       headers,
-      body: formData
+      body: formData,
+      credentials: 'include'
     });
-    return response.json();
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.message || `HTTP ${response.status}: Document upload failed`);
+      error.code = data.code || 'UPLOAD_FAILED';
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  async uploadEvidence(matterId, formData) {
+    return this.uploadDocument(matterId, formData);
+  }
+
+  async listDocuments(matterId) {
+    return this.request(`/matters/${matterId}/documents`);
+  }
+
+  async getDocument(documentId) {
+    return this.request(`/documents/${documentId}`);
+  }
+
+  async downloadDocument(documentId) {
+    const headers = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    const response = await fetch(`${API_BASE}/documents/${documentId}/download`, {
+      headers,
+      credentials: 'include'
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const error = new Error(data.message || 'Download failed');
+      error.code = data.code || 'DOWNLOAD_FAILED';
+      error.status = response.status;
+      throw error;
+    }
+    const blob = await response.blob();
+    const contentDisposition = response.headers.get('content-disposition') || '';
+    let fileName = `evidence-${documentId.slice(0, 8)}.bin`;
+    const match = contentDisposition.match(/filename="?([^"]+)"?/);
+    if (match && match[1]) fileName = match[1];
+    return { blob, fileName };
+  }
+
+  async deleteDocument(documentId) {
+    return this.request(`/documents/${documentId}`, {
+      method: 'DELETE'
+    });
   }
 
   async verifyDocumentHash(documentId) {
-    return this.request(`/evidence/${documentId}/verify`);
+    return this.request(`/documents/${documentId}/verify`);
   }
 
   async generateBSACertificate(documentId, declarantName, declarantDesignation) {
-    return this.request(`/evidence/${documentId}/certificate`, {
+    return this.request(`/documents/${documentId}/certificate`, {
       method: 'POST',
       body: JSON.stringify({ declarantName, declarantDesignation })
     });
   }
 
   async downloadEvidence(documentId) {
-    return this.request(`/evidence/${documentId}/download`);
+    return this.downloadDocument(documentId);
+  }
+
+  async deleteEvidence(documentId) {
+    return this.deleteDocument(documentId);
   }
 
   async listEvidenceRequests(matterId) {

@@ -371,7 +371,7 @@ function requireVerifiedAdvocate(req, res, next) {
 // Strict Anti-IDOR Authorization for Matter Access
 async function authorizeMatterAccess(req, res, next) {
   try {
-    const matterId = req.params.id || req.params.matterId || req.body.matterId;
+    const matterId = req.params.matterId || req.params.id || req.body?.matterId;
     if (!matterId) return next();
 
     const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

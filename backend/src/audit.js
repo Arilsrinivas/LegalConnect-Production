@@ -6,6 +6,8 @@
 const crypto = require('crypto');
 const { getDatabase } = require('./db');
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function recordAuditEvent({
   matterId = null,
   actorUserId = null,
@@ -17,13 +19,16 @@ async function recordAuditEvent({
   clientIp = '127.0.0.1'
 }) {
   const db = await getDatabase();
+  const safeActorUserId = (actorUserId && UUID_REGEX.test(actorUserId)) ? actorUserId : null;
+  const safeMatterId = (matterId && UUID_REGEX.test(matterId)) ? matterId : null;
+  const safeEntityId = (entityId && UUID_REGEX.test(entityId)) ? entityId : null;
 
   // Retrieve previous hash from the latest audit ledger record
   let previousHash = null;
-  if (matterId) {
+  if (safeMatterId) {
     const lastRec = await db.query(
       'SELECT current_state_hash FROM audit_ledger WHERE matter_id = $1 ORDER BY sequence_id DESC LIMIT 1',
-      [matterId]
+      [safeMatterId]
     );
     if (lastRec.rows.length > 0) {
       previousHash = lastRec.rows[0].current_state_hash;
@@ -48,7 +53,7 @@ async function recordAuditEvent({
      (matter_id, actor_user_id, action_type, entity_affected, entity_id, previous_state_hash, current_state_hash, client_ip)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING sequence_id, current_state_hash, created_at;`,
-    [matterId, actorUserId, actionType, entityAffected, entityId, previousHash, currentHash, clientIp]
+    [safeMatterId, safeActorUserId, actionType, entityAffected, safeEntityId, previousHash, currentHash, clientIp]
   );
 
   return res.rows[0];

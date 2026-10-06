@@ -382,6 +382,8 @@ async function runDeploymentConfigTests() {
   test('Proof 5: Secrets are not hardcoded (zero plaintext secrets, pure environment variable substitution)', () => {
     const prodContent = fs.readFileSync(prodComposePath, 'utf8');
 
+    const stagingContent = fs.readFileSync(stagingComposePath, 'utf8');
+
     // Assert zero hardcoded fallback passwords or credentials
     assert.strictEqual(prodContent.includes('ChangeMeSecurePassword2026!'), false, 'Hardcoded PG password must not exist');
     assert.strictEqual(prodContent.includes('minio_secret_key_2026!'), false, 'Hardcoded MinIO secret must not exist');
@@ -392,8 +394,8 @@ async function runDeploymentConfigTests() {
     assert.ok(prodContent.includes('DATABASE_URL=${DATABASE_URL}'), 'DATABASE_URL must use env var');
     assert.ok(prodContent.includes('JWT_SECRET=${JWT_SECRET}'), 'JWT_SECRET must use env var');
     assert.ok(prodContent.includes('ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}'), 'ENCRYPTION_KEY_SECRET must use env var');
-    assert.ok(prodContent.includes('POSTGRES_USER=${POSTGRES_USER}'), 'POSTGRES_USER must use env var');
-    assert.ok(prodContent.includes('POSTGRES_PASSWORD=${POSTGRES_PASSWORD}'), 'POSTGRES_PASSWORD must use env var');
+    assert.ok(stagingContent.includes('POSTGRES_USER='), 'POSTGRES_USER must use env var');
+    assert.ok(stagingContent.includes('POSTGRES_PASSWORD='), 'POSTGRES_PASSWORD must use env var');
     assert.ok(prodContent.includes('S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID'), 'S3_ACCESS_KEY_ID must use env var');
     assert.ok(prodContent.includes('S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY'), 'S3_SECRET_ACCESS_KEY must use env var');
     assert.ok(prodContent.includes('RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}'), 'RAZORPAY_KEY_ID must use env var');

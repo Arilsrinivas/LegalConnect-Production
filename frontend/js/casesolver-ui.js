@@ -207,7 +207,7 @@ class CaseSolverUI {
     }
 
     try {
-      if (matterId && window.api) {
+      if (matterId && window.api && window.api.currentUser) {
         this.pipelineStages[0].status = 'IN_PROGRESS';
         this.renderPipeline();
 

@@ -33,7 +33,7 @@
         <div class="brand-emblem">§</div>
         <div class="brand-text">
           <span class="brand-name">LegalConnect</span>
-          <span class="brand-tag" data-i18n="brand_tagline">India's First Legal Operating System</span>
+          <span class="brand-tag brand-tagline" data-i18n="brand_tagline">India's First Legal Operating System</span>
         </div>
       </a>
 
@@ -986,6 +986,27 @@
               <span class="badge badge-emerald">Fingerprint Verified</span>
             </div>
 
+            <div style="display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <label for="vaultCategorySelect" style="font-size: 13px; font-weight: 600; color: #334155;">Document Category:</label>
+                <select id="vaultCategorySelect" class="form-input" style="padding: 6px 12px; font-size: 13px; border-radius: 6px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #1E293B;">
+                  <option value="GENERAL_RECORD">General Record</option>
+                  <option value="AGREEMENT">Agreement / Contract</option>
+                  <option value="LEGAL_NOTICE">Legal Notice</option>
+                  <option value="RECEIPT">Receipt</option>
+                  <option value="PAYMENT_PROOF">Payment Proof</option>
+                  <option value="IDENTITY_DOCUMENT">Identity Document</option>
+                  <option value="COURT_DOCUMENT">Court Document</option>
+                  <option value="PHOTOGRAPH">Photograph</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div id="vaultUploadProgress" style="display: none; align-items: center; gap: 8px; font-size: 13px; color: #0284C7;">
+                <span class="spinner" style="display: inline-block; width: 14px; height: 14px; border: 2px solid #0284C7; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite;"></span>
+                <span style="font-weight: 500;">Uploading and computing SHA-256 fingerprint...</span>
+              </div>
+            </div>
+
             <div class="vault-dropzone" id="vaultDropzone">
               <input type="file" id="vaultFileInput" style="display: none;">
               <div class="vault-icon">📁</div>
@@ -1053,7 +1074,7 @@
               <!-- Evidentiary Gap Alert -->
               <div class="graph-gap-alert" id="casegraphGapAlert" style="display: flex;">
                 <span>⚠️</span>
-                <span data-i18n="evidentiary_gap_alert">Missing document: 1 claim lacks supporting primary evidence.</span>
+                <span data-i18n="evidentiary_gap_alert">Evidentiary Gap: 1 claim lacks supporting primary evidence.</span>
               </div>
             </div>
           </div>

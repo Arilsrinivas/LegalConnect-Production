@@ -577,6 +577,146 @@ paths:
               schema:
                 $ref: '#/components/schemas/BsaCertificateDetail'
 
+  /matters/{id}/documents:
+    post:
+      summary: Upload and Ingest Document to Matter Evidence Vault
+      operationId: uploadMatterDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                category:
+                  type: string
+                  enum: [AGREEMENT, LEGAL_NOTICE, RECEIPT, PAYMENT_PROOF, IDENTITY_DOCUMENT, COURT_DOCUMENT, PHOTOGRAPH, GENERAL_RECORD, OTHER]
+                  example: "AGREEMENT"
+              required:
+                - file
+      responses:
+        '201':
+          description: Document uploaded and cryptographic SHA-256 fingerprint recorded
+        '400':
+          description: Validation error (invalid type, empty, or oversized)
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Matter workspace not found
+
+    get:
+      summary: List Active Evidence Documents for Matter
+      operationId: listMatterDocuments
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of documents associated with matter
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceDocumentDetail'
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Matter not found
+
+  /documents/{id}:
+    get:
+      summary: Get Evidence Document Metadata Details
+      operationId: getDocumentDetails
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Document metadata details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceDocumentDetail'
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Document not found
+        '410':
+          description: Document retired under retention policy
+
+    delete:
+      summary: Soft-delete / Retire Evidence Document from Matter
+      operationId: deleteDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Document retired successfully under retention lifecycle
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Document not found
+
+  /documents/{id}/download:
+    get:
+      summary: Securely Download Evidence Binary from Private Vault
+      operationId: downloadDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Streaming document binary payload
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: Forbidden or expired token
+        '404':
+          description: Document or binary not found
+        '410':
+          description: Document retired under retention policy
+
   /matters/{id}/cnr/track:
     post:
       summary: Bind 16-Character eCourts CNR Number for Automated Hearing Sync

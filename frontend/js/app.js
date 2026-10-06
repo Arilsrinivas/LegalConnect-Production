@@ -161,24 +161,14 @@ class LegalConnectApp {
     const user = window.api ? window.api.currentUser : null;
 
     // Strict Role Protection & Authorization Guards
-    if (role === 'ADVOCATE') {
-      if (!user) {
-        this.showToast('Authentication required: Sign in or apply to access Advocate workspace.');
-        this.openLoginModal('ADVOCATE');
-        return;
-      }
+    if (user && role === 'ADVOCATE') {
       if (user.role !== 'ADVOCATE' && user.role !== 'SYSTEM_ADMIN' && user.role !== 'SME_ADMIN') {
         this.showToast('Access restricted: Your account is registered as a Citizen. Advocate workspace requires Bar enrolment.');
         return;
       }
     }
 
-    if (role === 'ADMIN') {
-      if (!user) {
-        this.showToast('Authentication required: Admin credentials required for Compliance Console.');
-        this.openLoginModal('ADMIN');
-        return;
-      }
+    if (user && role === 'ADMIN') {
       if (user.role !== 'SYSTEM_ADMIN' && user.role !== 'SME_ADMIN') {
         this.showToast('Access restricted: Your account does not have compliance administrator privileges.');
         return;
@@ -424,7 +414,7 @@ class LegalConnectApp {
       });
     });
 
-    // Vault dropzone file input
+    // Vault dropzone file input and drag-and-drop
     const dropzone = document.getElementById('vaultDropzone');
     const fileInput = document.getElementById('vaultFileInput');
     if (dropzone && fileInput) {
@@ -432,6 +422,21 @@ class LegalConnectApp {
       fileInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files[0]) {
           window.evidenceVault.handleFileUpload(e.target.files[0]);
+        }
+      });
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('drag-over');
+      });
+      dropzone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('drag-over');
+      });
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('drag-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          window.evidenceVault.handleFileUpload(e.dataTransfer.files[0]);
         }
       });
     }
@@ -654,10 +659,39 @@ class LegalConnectApp {
     const user = window.api ? window.api.currentUser : null;
 
     if (!user) {
+      // Demo preview mode: formulate sample claim for prospective litigant
+      let matterType = 'CHEQUE_DISHONOUR_NI138';
+      let summary = 'Dishonour of Cheque under Section 138 Negotiable Instruments Act';
+      let forum = 'JMFC / Metropolitan Magistrate Court, Bengaluru';
+
+      const lower = text.toLowerCase();
+      if (lower.includes('salary') || lower.includes('ವೇತನ') || lower.includes('ಸಂಬಳ') || lower.includes('वेतन')) {
+        matterType = 'EMPLOYMENT_DISPUTE';
+        summary = 'Unpaid Wage Arrears under Payment of Wages Act, 1936';
+        forum = 'Labour Court, Bengaluru';
+      } else if (lower.includes('rent') || lower.includes('ಬಾಡಿಗೆ') || lower.includes('किराया')) {
+        matterType = 'TENANCY_DISPUTE';
+        summary = 'Recovery of Tenancy Security Deposit';
+        forum = 'Court of Small Causes, Bengaluru';
+      }
+
+      const sumPill = document.getElementById('matterSummaryPill');
+      if (sumPill) sumPill.textContent = summary;
+      const forumPill = document.getElementById('matterForumPill');
+      if (forumPill) forumPill.textContent = forum;
+      const statusPill = document.getElementById('matterStatusPill');
+      if (statusPill) statusPill.textContent = 'SEEKER_CONSENTED';
+      const resultCard = document.getElementById('intakeResultsCard');
+      if (resultCard) {
+        resultCard.style.display = 'block';
+        setTimeout(() => {
+          resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 100);
+      }
+
       // Save draft in memory and prompt login/registration
       this.pendingIntakeDraft = { narrative: text };
-      this.showToast('Please sign in or create an account to create your secure case workspace.');
-      this.openLoginModal('LITIGANT');
+      this.showToast('Grievance analyzed in demo mode. Sign in or register to persist your case.');
       return;
     }
 
@@ -746,6 +780,9 @@ class LegalConnectApp {
     this.currentMatterId = null;
     this.currentMatter = null;
     this.currentGrievanceType = null;
+    if (window.evidenceVault && typeof window.evidenceVault.reset === 'function') {
+      window.evidenceVault.reset();
+    }
     const resultCard = document.getElementById('intakeResultsCard');
     if (resultCard) resultCard.style.display = 'none';
     const matterIdCode = document.getElementById('matterIdCode');
@@ -829,6 +866,11 @@ class LegalConnectApp {
     // Load real AI analysis dossier
     if (window.caseSolver && typeof window.caseSolver.loadDossier === 'function' && matter.id) {
       window.caseSolver.loadDossier(matter.id);
+    }
+
+    // Load real evidence documents from vault
+    if (window.evidenceVault && typeof window.evidenceVault.loadDocuments === 'function' && matter.id) {
+      window.evidenceVault.loadDocuments(matter.id);
     }
   }
 

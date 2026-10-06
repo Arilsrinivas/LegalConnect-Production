@@ -89,7 +89,7 @@ const I18N_DICTIONARY = {
 
     casegraph_title: "Case map",
     casegraph_subtitle: "Visual map connecting facts, parties, claims, and statutory rules.",
-    evidentiary_gap_alert: "Missing document: 1 claim lacks supporting primary evidence.",
+    evidentiary_gap_alert: "Evidentiary Gap: 1 claim lacks supporting primary evidence.",
 
     vault_title: "Documents & Evidence",
     vault_subtitle: "Upload your documents. LegalConnect creates a tamper-evident fingerprint so changes can be detected.",

@@ -572,12 +572,14 @@ app.post(['/matters/:id/instructions', '/v1/matters/:id/instructions'], authenti
 app.post(['/matters/:id/instructions/:instructionId/sign', '/v1/matters/:id/instructions/:instructionId/sign'], authenticate, authorizeMatterAccess, casegraph.signLawyerInstruction);
 
 // 7. EVIDENCE VAULT & BSA 2023 SEC 63 CERTIFICATES
-app.post(['/matters/:id/evidence/upload', '/v1/matters/:id/evidence/upload'], authenticate, authorizeMatterAccess, upload.single('file'), evidence.uploadEvidenceDocument);
-app.get(['/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
-app.post(['/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
-app.get(['/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
-app.post(['/evidence/:documentId/signed-token', '/v1/evidence/:documentId/signed-token'], authenticate, authorizeDocumentAccess, evidence.generateSignedDownloadToken);
-app.delete(['/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.deleteEvidenceDocument);
+app.post(['/matters/:id/documents', '/v1/matters/:id/documents', '/matters/:id/evidence/upload', '/v1/matters/:id/evidence/upload', '/matters/:id/evidence', '/v1/matters/:id/evidence'], authenticate, authorizeMatterAccess, upload.single('file'), evidence.uploadEvidenceDocument);
+app.get(['/matters/:id/documents', '/v1/matters/:id/documents', '/matters/:id/evidence', '/v1/matters/:id/evidence'], authenticate, authorizeMatterAccess, evidence.listEvidenceDocuments);
+app.get(['/documents/:id', '/v1/documents/:id', '/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.getDocumentDetails);
+app.get(['/documents/:id/verify', '/v1/documents/:id/verify', '/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
+app.post(['/documents/:id/certificate', '/v1/documents/:id/certificate', '/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
+app.get(['/documents/:id/download', '/v1/documents/:id/download', '/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
+app.post(['/documents/:id/signed-token', '/v1/documents/:id/signed-token', '/evidence/:documentId/signed-token', '/v1/evidence/:documentId/signed-token'], authenticate, authorizeDocumentAccess, evidence.generateSignedDownloadToken);
+app.delete(['/documents/:id', '/v1/documents/:id', '/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.deleteEvidenceDocument);
 app.get(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.listEvidenceRequests);
 app.post(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.createEvidenceRequest);
 app.post(['/matters/:id/evidence-requests/:requestId/fulfill', '/v1/matters/:id/evidence-requests/:requestId/fulfill'], authenticate, authorizeMatterAccess, evidence.fulfillEvidenceRequest);
@@ -649,7 +651,7 @@ for (const cand of frontendCandidates) {
 
 const API_PREFIXES = [
   '/v1', '/auth', '/matters', '/intake', '/advocates', '/admin',
-  '/billing', '/evidence', '/health', '/ready', '/statutes',
+  '/billing', '/evidence', '/documents', '/health', '/ready', '/statutes',
   '/citations', '/appointments', '/notifications', '/payments',
   '/authoritative', '/consent', '/privacy'
 ];

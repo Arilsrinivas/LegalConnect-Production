@@ -184,6 +184,16 @@ async function ensureSchema(db) {
   await db.exec(`
     ALTER TABLE evidence_documents ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
     ALTER TABLE evidence_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS matter_id UUID REFERENCES matters(id) ON DELETE CASCADE;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS structured_facts JSONB DEFAULT '{}'::jsonb;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS clarifying_questions JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS clarification_answers JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS structured_analysis JSONB DEFAULT '{}'::jsonb;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS confidence_score VARCHAR(16) DEFAULT 'MEDIUM';
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS retrieved_sources JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS document_checklist JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS deadline_details JSONB DEFAULT '{}'::jsonb;
   `);
 
   await seedInitialData(db);
