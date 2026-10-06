@@ -48,7 +48,7 @@ class EvidenceVaultManager {
     this.documents.push(newDoc);
     this.render();
     if (window.app) {
-      window.app.showToast(`Document ingested: ${file.name} (SHA-256 computed)`);
+      window.app.showToast(`Document uploaded: ${file.name}`);
     }
     return newDoc;
   }
@@ -58,6 +58,23 @@ class EvidenceVaultManager {
     if (!tableBody) return;
 
     tableBody.innerHTML = '';
+
+    if (this.documents.length === 0) {
+      const emptyTitle = window.I18n ? window.I18n.t('vault_empty_title') : 'No documents uploaded yet';
+      const emptyDesc = window.I18n ? window.I18n.t('vault_empty_desc') : 'Upload essential case documents to compute cryptographic fingerprints and verify integrity.';
+      tableBody.innerHTML = `
+        <tr>
+          <td colspan="4" style="text-align: center; padding: 24px; color: #64748B;">
+            <div style="font-size: 20px; margin-bottom: 6px;">📁</div>
+            <div style="font-weight: 600; font-size: 14px; color: #334155;">${emptyTitle}</div>
+            <div style="font-size: 12px; color: #64748B; margin-top: 4px;">${emptyDesc}</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    const certBtnText = window.I18n ? window.I18n.t('view_cert_btn') : 'Court-ready certificate (draft)';
     for (const doc of this.documents) {
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -70,12 +87,12 @@ class EvidenceVaultManager {
         </td>
         <td>
           <span class="badge badge-emerald">
-            <span class="status-dot"></span> SHA-256 Verified
+            <span class="status-dot"></span> Fingerprint Verified
           </span>
         </td>
         <td>
           <button class="btn btn-secondary btn-sm" onclick="window.evidenceVault.openBSAModal('${doc.id}')">
-            Draft BSA 63 Cert
+            ${certBtnText}
           </button>
         </td>
       `;

@@ -149,6 +149,18 @@ CREATE TABLE IF NOT EXISTS auth_credentials (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    refresh_token_hash VARCHAR(64) NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    revoked_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    last_used_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    user_agent TEXT,
+    ip_address VARCHAR(45)
+);
+
 CREATE TABLE IF NOT EXISTS advocates (
     id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     bar_enrolment_no VARCHAR(64) UNIQUE NOT NULL,
@@ -193,7 +205,12 @@ CREATE TABLE IF NOT EXISTS intake_records (
     governing_statutes JSONB DEFAULT '[]'::jsonb,
     plain_language_summary TEXT,
     recommended_courts JSONB DEFAULT '[]'::jsonb,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    matter_id UUID,
+    structured_facts JSONB DEFAULT '{}'::jsonb,
+    clarifying_questions JSONB DEFAULT '[]'::jsonb,
+    clarification_answers JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS matters (
@@ -352,6 +369,11 @@ CREATE TABLE IF NOT EXISTS case_solver_findings (
     evidentiary_gaps JSONB NOT NULL DEFAULT '[]'::jsonb,
     verified_citations JSONB NOT NULL DEFAULT '[]'::jsonb,
     recommended_procedural_steps JSONB NOT NULL DEFAULT '[]'::jsonb,
+    structured_analysis JSONB DEFAULT '{}'::jsonb,
+    confidence_score VARCHAR(16) DEFAULT 'MEDIUM',
+    retrieved_sources JSONB DEFAULT '[]'::jsonb,
+    document_checklist JSONB DEFAULT '[]'::jsonb,
+    deadline_details JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -448,6 +470,10 @@ CREATE INDEX IF NOT EXISTS idx_citations_neutral ON citations(neutral_citation);
 CREATE INDEX IF NOT EXISTS idx_court_hearings_matter ON court_hearings(matter_id, hearing_date);
 CREATE INDEX IF NOT EXISTS idx_consent_records_user ON consent_records(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_ledger_matter ON audit_ledger(matter_id, sequence_id);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON user_sessions(refresh_token_hash);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_expires ON user_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_revoked ON user_sessions(revoked_at);
 
 -- ============================================================================
 -- 10. AUTHORITATIVE KNOWLEDGE ENGINE & OFFICIAL SOURCE REGISTRY

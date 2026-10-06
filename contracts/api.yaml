@@ -13,6 +13,211 @@ servers:
     description: Local Development Server
 
 paths:
+  /auth/register:
+    post:
+      summary: Public Citizen / Litigant Registration
+      description: >
+        Public unauthenticated registration. Role is strictly enforced as LITIGANT.
+        Supplied role payloads are ignored. Rate limited.
+      operationId: registerUser
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User successfully registered with active session
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error or weak password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/register-advocate:
+    post:
+      summary: Controlled Advocate Registration
+      description: >
+        Controlled advocate onboarding with BCI enrollment details.
+        Role is strictly assigned as ADVOCATE with verification_status PENDING.
+      operationId: registerAdvocate
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAdvocateRequest'
+      responses:
+        '201':
+          description: Advocate registered pending Bar Council verification
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error or weak password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email or Bar enrolment already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      summary: User Authentication
+      description: Authenticates user credentials using scrypt and establishes rotating session.
+      operationId: loginUser
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is suspended or inactive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many login attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/refresh:
+    post:
+      summary: Rotate and Refresh Session Token
+      description: Rotates HTTP-only refresh token and issues fresh short-lived JWT. Revokes session upon token reuse detection.
+      operationId: refreshToken
+      tags: [Authentication]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Session refreshed successfully
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRefreshResponse'
+        '401':
+          description: Missing, invalid, expired, or reused refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      summary: Session Termination
+      description: Revokes current session in PostgreSQL user_sessions and clears refresh cookie.
+      operationId: logoutUser
+      tags: [Authentication]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Successfully logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+
+  /auth/me:
+    get:
+      summary: Current Authenticated User Identity
+      description: Returns profile of currently authenticated user.
+      operationId: getAuthMe
+      tags: [Authentication]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /health:
     get:
       summary: Service Readiness and Health Check
@@ -426,6 +631,184 @@ paths:
 
 components:
   schemas:
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [LITIGANT, ADVOCATE, SME_ADMIN, SYSTEM_ADMIN]
+        phoneNumberMasked:
+          type: string
+        preferredLanguage:
+          type: string
+          enum: [kn, hi, en]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - email
+        - fullName
+        - role
+
+    RegisterRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+        password:
+          type: string
+          format: password
+        preferredLanguage:
+          type: string
+          enum: [kn, hi, en]
+          default: en
+      required:
+        - fullName
+        - email
+        - phoneNumber
+        - password
+
+    RegisterAdvocateRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+        password:
+          type: string
+          format: password
+        barEnrolmentNo:
+          type: string
+          example: "KAR/1420/2018"
+        barState:
+          type: string
+          example: "Karnataka"
+        enrolmentYear:
+          type: integer
+          example: 2018
+        primaryCourt:
+          type: string
+          example: "City Civil Court, Bengaluru"
+        admittedCourts:
+          type: array
+          items:
+            type: string
+        academicDegrees:
+          type: array
+          items:
+            type: string
+        practiceAreas:
+          type: array
+          items:
+            type: string
+        languagesSpoken:
+          type: array
+          items:
+            type: string
+        preferredLanguage:
+          type: string
+          enum: [kn, hi, en]
+      required:
+        - fullName
+        - email
+        - phoneNumber
+        - password
+        - barEnrolmentNo
+        - barState
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+      required:
+        - email
+        - password
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        token:
+          type: string
+          description: Short-lived JWT bearer token
+        advocate:
+          $ref: '#/components/schemas/AdvocateProfile'
+        message:
+          type: string
+      required:
+        - user
+        - token
+
+    SessionRefreshResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        token:
+          type: string
+      required:
+        - user
+        - token
+
+    UserSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+        userAgent:
+          type: string
+        ipAddress:
+          type: string
+      required:
+        - id
+        - userId
+        - expiresAt
+        - createdAt
+        - lastUsedAt
+
     HealthStatus:
       type: object
       properties:
@@ -922,3 +1305,13 @@ components:
       required:
         - code
         - message
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: legalconnect_refresh

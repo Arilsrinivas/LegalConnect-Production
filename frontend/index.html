@@ -4,407 +4,1289 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LegalConnect | India-First Legal Operating System</title>
-  
+
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
-  
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
+
   <!-- Styles -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
-  <!-- App Header -->
-  <header class="app-header">
-    <div class="brand-container">
-      <div class="brand-logo-icon">§</div>
-      <div class="brand-text-block">
-        <span class="brand-title">LegalConnect</span>
-        <span class="brand-tagline" data-i18n="brand_tagline">India's First Legal Operating System</span>
+  <!-- Demo Mode Notice -->
+  <aside class="demo-mode-bar" id="demoModeNotice" aria-label="Demo Mode Notice">
+    <div class="demo-mode-inner">
+      <span class="demo-mode-badge" id="demoModeBadge" data-i18n="demo_mode_badge">DEMO MODE — SAMPLE DATA</span>
+      <span class="demo-mode-text" id="demoModeText" data-i18n="demo_mode_sub">This demonstration uses sample matters, documents, deadlines and advocate information.</span>
+      <div class="demo-mode-actions" id="demoModeActions">
+        <button type="button" class="btn-demo-auth" id="demoSignInAction" onclick="window.app.openLoginModal()" data-i18n="demo_switch_to_real">Sign in for live data</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- App Header (Premium Law-Firm Style) -->
+  <header class="app-header" id="appHeader">
+    <div class="header-inner">
+      <a href="#" class="brand-link" onclick="window.app.switchRole('LANDING'); return false;" aria-label="LegalConnect Home" data-i18n-aria-label="brand_home_aria">
+        <div class="brand-emblem">§</div>
+        <div class="brand-text">
+          <span class="brand-name">LegalConnect</span>
+          <span class="brand-tag" data-i18n="brand_tagline">India's First Legal Operating System</span>
+        </div>
+      </a>
+
+      <!-- Desktop Law-Firm Navigation -->
+      <nav class="public-nav" id="publicNav" aria-label="Primary Navigation">
+        <a href="#about" class="nav-link" data-i18n="nav_about">About</a>
+        <a href="#how-it-works" class="nav-link" data-i18n="nav_how_it_works">How it Works</a>
+        <a href="#resources" class="nav-link" data-i18n="nav_resources">Resources</a>
+      </nav>
+
+      <!-- Right Header Actions / Utilities -->
+      <div class="header-actions">
+        <!-- Minimal Language Selector -->
+        <div class="lang-selector-wrapper">
+          <select class="lang-selector" id="languageSelector" aria-label="Select Language" data-i18n-aria-label="select_lang_aria">
+            <option value="en" selected>EN</option>
+            <option value="kn">KN</option>
+            <option value="hi">HI</option>
+          </select>
+        </div>
+
+        <!-- Public Auth Buttons (Shown when logged out) -->
+        <div class="header-auth-group" id="headerAuthGroup">
+          <button type="button" class="btn-header-signin" id="headerSignInBtn" onclick="window.app.openLoginModal()" data-i18n="sign_in">
+            Sign In
+          </button>
+          <button type="button" class="btn-header-register" id="headerRegisterBtn" onclick="window.app.openRegisterModal()" data-i18n="sign_up">
+            Register
+          </button>
+          <button type="button" class="btn-header-advocate" id="headerAdvocateBtn" onclick="window.app.handleAdvocateEntry()" data-i18n="im_an_advocate">
+            I’m an Advocate
+          </button>
+          <button type="button" class="btn-header-admin" id="headerAdminBtn" onclick="window.app.handleAdminEntry()" data-i18n="nav_admin">
+            Admin
+          </button>
+        </div>
+
+        <!-- Authenticated User Utility (Shown when logged in) -->
+        <div class="header-user-utility" id="headerUserUtility" style="display: none;">
+          <div class="user-meta-pill" id="userMetaPill">
+            <span class="user-avatar-dot"></span>
+            <span class="user-name-display" id="headerUserName">Citizen</span>
+            <span class="badge badge-navy user-role-display" id="headerUserRoleBadge">LITIGANT</span>
+          </div>
+          <button type="button" class="btn-header-logout" id="headerLogoutBtn" onclick="window.app.handleLogout()" data-i18n="sign_out" title="Sign Out">
+            Sign Out
+          </button>
+        </div>
+
+        <!-- Mobile Menu Toggle Button -->
+        <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Toggle Mobile Menu" data-i18n-aria-label="toggle_menu_aria" aria-expanded="false" onclick="window.app.toggleMobileMenu()">
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+        </button>
       </div>
     </div>
 
-    <div class="header-actions">
-      <!-- Role Switcher -->
-      <div class="role-switcher" role="tablist">
-        <button class="role-btn active" data-role="LITIGANT" data-i18n="role_litigant">Litigant / Citizen</button>
-        <button class="role-btn" data-role="ADVOCATE" data-i18n="role_advocate">Advocate / Bar Member</button>
-        <button class="role-btn" data-role="SME" data-i18n="role_sme">SME Legal Ops</button>
-        <button class="role-btn" data-role="ADMIN" data-i18n="role_admin">Compliance Admin</button>
-      </div>
-
-      <!-- Language Selector -->
-      <select class="lang-selector" id="languageSelector" aria-label="Select Language">
-        <option value="en" selected>English</option>
-        <option value="kn">ಕನ್ನಡ (Kannada)</option>
-        <option value="hi">हिंदी (Hindi)</option>
-      </select>
-
-      <!-- System Health Indicator -->
-      <div class="session-badge">
-        <span class="status-dot"></span>
-        <span>PostgreSQL 16 Active</span>
+    <!-- Mobile Institutional Vertical Drawer Navigation -->
+    <div class="mobile-nav-menu" id="mobileNavMenu" aria-label="Mobile Navigation Menu">
+      <div class="mobile-nav-inner">
+        <nav class="mobile-nav-list" aria-label="Mobile Navigation Links">
+          <a href="#about" class="mobile-nav-link" onclick="window.app.closeMobileMenu()" data-i18n="nav_about">About</a>
+          <a href="#how-it-works" class="mobile-nav-link" onclick="window.app.closeMobileMenu()" data-i18n="nav_how_it_works">How it Works</a>
+          <a href="#resources" class="mobile-nav-link" onclick="window.app.closeMobileMenu()" data-i18n="nav_resources">Resources</a>
+        </nav>
+        <div class="mobile-nav-divider"></div>
+        <div class="mobile-nav-actions" id="mobileNavAuthActions">
+          <button type="button" class="btn-header-signin mobile-btn-signin" onclick="window.app.openLoginModal(); window.app.closeMobileMenu();" data-i18n="sign_in">
+            Sign In
+          </button>
+          <button type="button" class="btn-header-register mobile-btn-register" onclick="window.app.openRegisterModal(); window.app.closeMobileMenu();" data-i18n="sign_up">
+            Register
+          </button>
+          <button type="button" class="btn-header-advocate mobile-btn-advocate" onclick="window.app.handleAdvocateEntry(); window.app.closeMobileMenu();" data-i18n="im_an_advocate">
+            I’m an Advocate
+          </button>
+          <button type="button" class="btn-header-admin mobile-btn-admin" onclick="window.app.handleAdminEntry(); window.app.closeMobileMenu();" data-i18n="admin_login">
+            Admin Login
+          </button>
+        </div>
+        <div class="mobile-user-actions" id="mobileNavUserActions" style="display: none;">
+          <div class="mobile-user-info">
+            <span class="mobile-user-name" id="mobileUserName">User</span>
+            <span class="badge badge-navy" id="mobileUserRoleBadge">LITIGANT</span>
+          </div>
+          <button type="button" class="btn-header-advocate mobile-btn-workspace" onclick="window.app.goToMyWorkspace(); window.app.closeMobileMenu();" data-i18n="my_workspace_btn">
+            Go to My Workspace
+          </button>
+          <button type="button" class="btn-header-admin mobile-btn-logout" onclick="window.app.handleLogout(); window.app.closeMobileMenu();" data-i18n="sign_out">
+            Sign Out
+          </button>
+        </div>
+        <div class="mobile-nav-divider"></div>
+        <div class="mobile-nav-lang">
+          <label for="mobileLanguageSelector" class="mobile-lang-label" data-i18n="nav_language">Language</label>
+          <div class="mobile-lang-select-wrapper">
+            <select class="mobile-lang-select" id="mobileLanguageSelector" aria-label="Select Language (Mobile)" data-i18n-aria-label="select_lang_aria">
+              <option value="en" selected>English (EN)</option>
+              <option value="kn">ಕನ್ನಡ (KN)</option>
+              <option value="hi">हिंदी (HI)</option>
+            </select>
+          </div>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- Statutory Disclaimer Banner -->
-  <div class="disclaimer-banner">
-    <div class="disclaimer-content">
-      <span class="disclaimer-icon">⚖️</span>
-      <span data-i18n="statutory_disclaimer">
-        Legal Notice: Strictly compliant with BCI Rule 36 (non-solicitation) & DPDP Act 2023. Draft BSA 2023 Sec 63 certificates are technical evidence preservation records; court admissibility remains subject to judicial determination.
-      </span>
+  <!-- Workspace Subbar (Visible when inside any internal workspace) -->
+  <nav class="workspace-subbar" id="workspaceSubbar" style="display: none;" aria-label="Workspace Navigation">
+    <div class="workspace-subbar-inner">
+      <div class="workspace-subbar-left">
+        <button type="button" class="btn-back-home" onclick="window.app.switchRole('LANDING')">
+          <span data-i18n="back_to_home">← Return to Overview</span>
+        </button>
+        <span class="subbar-divider">/</span>
+        <span class="workspace-current-title" id="workspaceCurrentTitle">Citizen Legal Workspace</span>
+      </div>
+
+      <div class="workspace-subbar-right">
+        <!-- Role Switcher (Preserved for internal testing & evaluation) -->
+        <div class="role-switcher" role="tablist" aria-label="Role Switcher">
+          <button class="role-btn active" data-role="LITIGANT" data-i18n="role_litigant">Litigant / Citizen</button>
+          <button class="role-btn" data-role="ADVOCATE" data-i18n="role_advocate">Advocate / Bar Member</button>
+          <button class="role-btn" data-role="SME" data-i18n="role_sme">SME Legal Ops</button>
+          <button class="role-btn" data-role="ADMIN" data-i18n="role_admin">Compliance Admin</button>
+        </div>
+
+        <!-- System Health Indicator (Housed inside internal workspace) -->
+        <div class="session-badge" id="internalSessionBadge" style="display: none;">
+          <span class="status-dot"></span>
+          <span>PostgreSQL 16 Active</span>
+        </div>
+      </div>
     </div>
-    <span class="badge badge-navy">Regulatory Verified</span>
+  </nav>
+
+  <!-- Concise Legal Disclaimer Bar -->
+  <div class="concise-disclaimer-bar" id="conciseDisclaimerBar">
+    <div class="concise-disclaimer-inner">
+      <span class="disclaimer-seal">⚖</span>
+      <span class="disclaimer-text" data-i18n="concise_disclaimer_text">
+        LegalConnect provides technology-assisted information and workflow support. It is not a substitute for advice from a qualified advocate.
+      </span>
+      <button type="button" class="disclaimer-read-more" onclick="window.app.openDisclaimerModal()" data-i18n="read_more">
+        Read more
+      </button>
+    </div>
   </div>
 
   <!-- Main Container -->
   <main class="app-container">
 
     <!-- ========================================== -->
-    <!-- 1. LITIGANT / CITIZEN VIEW PANEL          -->
+    <!-- 0. PUBLIC LANDING VIEW PANEL               -->
     <!-- ========================================== -->
-    <section class="view-panel active" id="view-litigant">
-      
-      <!-- Guided Intake Card -->
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title" data-i18n="intake_title">Guided Multilingual Legal Intake</h2>
-            <div class="card-subtitle" data-i18n="intake_subtitle">
-              Express your legal grievance in your mother tongue. Our system identifies statutory claims and governing court forums.
+    <section class="view-panel active" id="view-landing">
+
+      <!-- Editorial Hero Section -->
+      <section class="editorial-hero">
+        <div class="editorial-hero-container">
+          <div class="hero-content">
+            <div class="hero-eyebrow" data-i18n="hero_eyebrow">A LEGAL TECHNOLOGY PLATFORM FOR CITIZENS & ADVOCATES</div>
+            <h1 class="hero-headline" data-i18n="landing_hero_headline">
+              Understand your legal problem.<br>
+              Know what to do next.
+            </h1>
+            <p class="hero-subtext" data-i18n="landing_hero_sub">
+              LegalConnect helps you describe what happened, understand the legal path ahead, organize your documents, and connect with an advocate.
+            </p>
+
+            <div class="hero-cta-group">
+              <button type="button" class="btn-editorial-primary" onclick="window.app.switchRole('LITIGANT')">
+                <span data-i18n="landing_cta_primary">Describe your legal problem</span>
+                <span class="cta-arrow">→</span>
+              </button>
+              <a href="#how-it-works" class="btn-editorial-secondary" data-i18n="landing_cta_secondary">
+                How it works
+              </a>
+            </div>
+
+            <div class="hero-trust-row">
+              <div class="trust-item">
+                <span class="trust-check">✓</span>
+                <span data-i18n="trust_regional_lang">Regional Language Intake</span>
+              </div>
+              <div class="trust-item">
+                <span class="trust-check">✓</span>
+                <span data-i18n="trust_vault">Client-Side BSA 63 Evidence Vault</span>
+              </div>
+              <div class="trust-item">
+                <span class="trust-check">✓</span>
+                <span data-i18n="trust_bci">BCI Rule 36 Non-Solicitation Standard</span>
+              </div>
             </div>
           </div>
-          <span class="badge badge-emerald">DPDP Sec 6 Ready</span>
-        </div>
 
-        <div class="form-group">
-          <label class="form-label" for="intakeNarrative" data-i18n="narrative_label">Narrative of Grievance</label>
-          <textarea class="form-textarea" id="intakeNarrative" data-i18n-placeholder="narrative_placeholder" placeholder="Describe the events, dates, and entities involved in plain words..."></textarea>
-          
-          <div class="quick-prompts">
-            <span style="font-size: 11px; color: #64748B; align-self: center;">Quick Test Samples:</span>
-            <button type="button" class="prompt-chip" data-text="ನನ್ನ ಮಾಲೀಕರು 3 ತಿಂಗಳ ಸಂಬಳ ನೀಡಿಲ್ಲ ಮತ್ತು ರಿಲೀವಿಂಗ್ ಲೆಟರ್ ತಡೆಹಿಡಿದಿದ್ದಾರೆ. (ಬೆಂಗಳೂರು)" data-i18n="quick_prompt_kannada">Unpaid Salary (Kannada)</button>
-            <button type="button" class="prompt-chip" data-text="मकान मालिक ने सिक्योरिटी डिपॉजिट वापस नहीं किया और घर खाली करने को कह रहे हैं। (बेंगलुरु)" data-i18n="quick_prompt_hindi">Tenancy Deposit (Hindi)</button>
-            <button type="button" class="prompt-chip" data-text="Cheque of Rs 3,50,000 for loan repayment returned unpaid by Axis Bank due to insufficient funds on 12-Feb-2026. Legal demand notice sent." data-i18n="quick_prompt_cheque">Cheque Dishonour NI 138</button>
+          <div class="hero-plaque">
+            <div class="plaque-card">
+              <div class="plaque-header">
+                <div class="plaque-title-tag" data-i18n="plaque_tag">LEGALCONNECT FRAMEWORK</div>
+                <div class="plaque-state-badge">EST. 2026</div>
+              </div>
+              <h3 class="plaque-heading" data-i18n="plaque_heading">Procedural Clarity for Every Citizen Dispute</h3>
+              <p class="plaque-description" data-i18n="plaque_desc">
+                From dishonoured cheques and wage recovery to tenancy deposit claims, navigate statutory provisions with algorithmic accuracy and advocate oversight.
+              </p>
+              <div class="plaque-pillars">
+                <div class="pillar-row">
+                  <span class="pillar-label" data-i18n="plaque_fact_synth">Fact Synthesis</span>
+                  <span class="pillar-val">Sec 138 NI Act • Wage Recovery</span>
+                </div>
+                <div class="pillar-row">
+                  <span class="pillar-label" data-i18n="plaque_evidence_verif">Evidence Verification</span>
+                  <span class="pillar-val">Section 63 BSA 2023</span>
+                </div>
+                <div class="pillar-row">
+                  <span class="pillar-label" data-i18n="filing_deadline_pillar">Filing deadline</span>
+                  <span class="pillar-val">Limitation Act 1963</span>
+                </div>
+                <div class="pillar-row">
+                  <span class="pillar-label" data-i18n="plaque_bar_dir">Bar Directory</span>
+                  <span class="pillar-val">KSBC Verified • 0% Commission</span>
+                </div>
+              </div>
+              <div class="plaque-footer">
+                <button type="button" class="plaque-action-btn" onclick="window.app.switchRole('LITIGANT')" data-i18n="plaque_cta">
+                  Start Guided Problem Intake →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How It Works Section -->
+      <section class="section-editorial" id="how-it-works">
+        <div class="section-container">
+          <div class="section-header-editorial">
+            <div class="section-kicker" data-i18n="methodology_kicker">METHODOLOGY</div>
+            <h2 class="section-title-editorial" data-i18n="how_it_works_title">How It Works</h2>
+            <p class="section-subtitle-editorial" data-i18n="how_it_works_subtitle">
+              A clear, guided path from grievance to professional representation.
+            </p>
+          </div>
+
+          <div class="how-it-works-grid">
+            <div class="how-step-card">
+              <div class="step-numeral">01</div>
+              <h3 class="step-title" data-i18n="step_1_title">Describe what happened</h3>
+              <p class="step-desc" data-i18n="step_1_desc">
+                Express your legal grievance in plain words or your regional language. The platform extracts core facts and identifies relevant statutory claims and court forums.
+              </p>
+              <div class="step-meta">English • ಕನ್ನಡ • हिंदी • DPDP Sec 6 Ready</div>
+            </div>
+
+            <div class="how-step-card">
+              <div class="step-numeral">02</div>
+              <h3 class="step-title" data-i18n="step_2_title">Understand your next step</h3>
+              <p class="step-desc" data-i18n="step_2_desc">
+                Review a document checklist, procedural roadmap, and statutory limitation countdowns under the Limitation Act 1963 and governing laws.
+              </p>
+              <div class="step-meta" data-i18n="step_2_meta">Case map • Missing document detection</div>
+            </div>
+
+            <div class="how-step-card">
+              <div class="step-numeral">03</div>
+              <h3 class="step-title" data-i18n="step_3_title">Connect with an advocate</h3>
+              <p class="step-desc" data-i18n="step_3_desc">
+                Consult an enrolled, Bar Council–verified advocate from an unranked, non-sponsored directory compliant with BCI Rule 36.
+              </p>
+              <div class="step-meta">Bar Enrolment Verified • Zero Commercial Bidding</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- For Clients Section -->
+      <section class="section-editorial alt-bg" id="for-clients">
+        <div class="section-container">
+          <div class="editorial-split-block">
+            <div class="split-col-text">
+              <div class="section-kicker" data-i18n="citizen_empowerment_kicker">CITIZEN EMPOWERMENT</div>
+              <h2 class="section-title-editorial" data-i18n="citizen_empowerment_title">A Simple, Dignified Legal Experience</h2>
+              <p class="editorial-p" data-i18n="for_clients_p1">
+                Citizens encountering legal disputes often face intimidating procedural hurdles, uncertainty regarding limitation dates, and confusion about where to turn.
+              </p>
+              <p class="editorial-p" data-i18n="for_clients_p2">
+                LegalConnect replaces obscurity with systematic transparency. Formulate your dispute in natural language, securely hash essential evidentiary files within your browser, and receive a structured procedural brief ready for an advocate's review.
+              </p>
+              <div class="feature-bullets">
+                <div class="bullet-item">
+                  <strong data-i18n="zero_data_leakage_title">Zero Data Leakage:</strong> <span data-i18n="zero_data_leakage_desc">Your personal narrative is processed with affirmative DPDP Act 2023 consent.</span>
+                </div>
+                <div class="bullet-item">
+                  <strong data-i18n="transparent_tech_fee_title">Transparent Tech Fee:</strong> <span data-i18n="transparent_tech_fee_desc">Predictable platform technology fee of ₹99 (+18% GST). Professional legal fees are strictly segregated.</span>
+                </div>
+                <div class="bullet-item">
+                  <strong data-i18n="draft_bsa_cert_title">Draft BSA 63 Certificate:</strong> <span data-i18n="draft_bsa_cert_desc">Generate client-side cryptographic proof of your electronic records.</span>
+                </div>
+              </div>
+              <div style="margin-top: 28px;">
+                <button type="button" class="btn-editorial-primary" onclick="window.app.switchRole('LITIGANT')" data-i18n="start_intake_btn">
+                  Start Citizen Grievance Intake →
+                </button>
+              </div>
+            </div>
+            <div class="split-col-aside">
+              <div class="editorial-box">
+                <div class="box-tag" data-i18n="archetype_tag">SAMPLE MATTER ARCHETYPES</div>
+                <h4 class="box-heading" data-i18n="archetype_heading">Supported Grievance Workflows</h4>
+                <div class="archetype-list">
+                  <div class="archetype-item">
+                    <div class="archetype-title" data-i18n="archetype_ni_title">Negotiable Instruments Act (Section 138)</div>
+                    <div class="archetype-desc" data-i18n="archetype_ni_desc">Dishonoured cheques, bank return memos, statutory 30-day demand notices, and Section 142 filing deadline.</div>
+                  </div>
+                  <div class="archetype-item">
+                    <div class="archetype-title" data-i18n="archetype_wage_title">Unpaid Wages & Salary Recovery</div>
+                    <div class="archetype-desc" data-i18n="archetype_wage_desc">Payment of Wages Act 1936 claims, relieving letter disputes, and Labour Court jurisdiction mapping.</div>
+                  </div>
+                  <div class="archetype-item">
+                    <div class="archetype-title" data-i18n="archetype_rent_title">Tenancy & Security Deposit Recovery</div>
+                    <div class="archetype-desc" data-i18n="archetype_rent_desc">Lease agreement disputes, wrongful deposit withholding, and Court of Small Causes procedure.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- For Advocates Section -->
+      <section class="section-editorial" id="for-advocates">
+        <div class="section-container">
+          <div class="editorial-split-block reverse">
+            <div class="split-col-text">
+              <div class="section-kicker" data-i18n="for_the_bar_kicker">FOR THE BAR</div>
+              <h2 class="section-title-editorial" data-i18n="for_the_bar_title">Institutional Technology for Verified Practitioners</h2>
+              <p class="editorial-p" data-i18n="for_advocates_p1">
+                LegalConnect is designed to honour the dignity and ethics of legal practice in India. We reject commercial aggregator models that violate Bar Council regulations.
+              </p>
+              <div class="feature-bullets">
+                <div class="bullet-item">
+                  <strong data-i18n="bci_rule_36_title">BCI Rule 36 Strict Compliance:</strong> <span data-i18n="bci_rule_36_desc">No star ratings, no client reviews, no bidding, and no sponsored directory placement.</span>
+                </div>
+                <div class="bullet-item">
+                  <strong data-i18n="structured_briefs_title">Structured Evidentiary Briefs:</strong> <span data-i18n="structured_briefs_desc">Review pre-organized matter dossiers with statutory ingredient checklists before consultation.</span>
+                </div>
+                <div class="bullet-item">
+                  <strong data-i18n="professional_autonomy_title">Complete Professional Autonomy:</strong> <span data-i18n="professional_autonomy_desc">The advocate exercises sole professional supervisory judgment to adopt, amend, or dismiss AI-generated structural briefs.</span>
+                </div>
+                <div class="bullet-item">
+                  <strong data-i18n="direct_evidence_req_title">Direct Client Evidence Requests:</strong> <span data-i18n="direct_evidence_req_desc">Request missing documents directly from clients with automated statutory reminders.</span>
+                </div>
+              </div>
+              <div style="margin-top: 28px;">
+                <button type="button" class="btn-editorial-dark" onclick="window.app.switchRole('ADVOCATE')" data-i18n="open_advocate_ws_btn">
+                  Open Advocate Workspace →
+                </button>
+              </div>
+            </div>
+            <div class="split-col-aside">
+              <div class="editorial-box dark-theme">
+                <div class="box-tag" data-i18n="bci_box_tag">BAR COUNCIL OF INDIA COMPLIANCE</div>
+                <h4 class="box-heading" data-i18n="bci_box_heading">Unranked Directory Standards</h4>
+                <p style="font-size: 13px; color: #94A3B8; line-height: 1.6; margin-bottom: 16px;" data-i18n="bci_box_desc">
+                  Advocates listed on LegalConnect are verified against official State Bar Council enrolment registers (KSBC). Directories are sorted purely by jurisdiction and practice area.
+                </p>
+                <div class="stat-pill-row">
+                  <div class="stat-pill">
+                    <span class="stat-num" data-i18n="stat_zero_comm_val">0%</span>
+                    <span class="stat-lbl" data-i18n="stat_zero_comm_lbl">Commission on Legal Fees</span>
+                  </div>
+                  <div class="stat-pill">
+                    <span class="stat-num" data-i18n="stat_bar_verif_val">100%</span>
+                    <span class="stat-lbl" data-i18n="stat_bar_verif_lbl">Bar Enrolment Verified</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- About Section -->
+      <section class="section-editorial alt-bg" id="about">
+        <div class="section-container">
+          <div class="section-header-editorial">
+            <div class="section-kicker" data-i18n="institutional_purpose_kicker">INSTITUTIONAL PURPOSE</div>
+            <h2 class="section-title-editorial" data-i18n="jurisprudence_title">Grounded in Indian Jurisprudence</h2>
+            <p class="section-subtitle-editorial" data-i18n="jurisprudence_sub">
+              Modernizing legal service delivery while upholding traditional statutory safeguards.
+            </p>
+          </div>
+
+          <div class="grid-3col editorial-card-grid">
+            <div class="editorial-feature-card">
+              <div class="feature-icon-editorial">📜</div>
+              <h4 class="feature-heading-editorial" data-i18n="bsa_feature_title">Bharatiya Sakshya Adhiniyam, 2023</h4>
+              <p class="feature-body-editorial" data-i18n="bsa_feature_desc">
+                Automated production of draft certificates under Section 63 Schedule Part A/B for electronic record admissibility, computing document fingerprints in-browser.
+              </p>
+            </div>
+            <div class="editorial-feature-card">
+              <div class="feature-icon-editorial">🔒</div>
+              <h4 class="feature-heading-editorial" data-i18n="dpdp_feature_title">DPDP Act, 2023 Compliance</h4>
+              <p class="feature-body-editorial" data-i18n="dpdp_feature_desc">
+                End-to-end affirmative Section 6 consent logging, granular Data Principal rights (correction, erasure, portability), and immutable activity ledgering.
+              </p>
+            </div>
+            <div class="editorial-feature-card">
+              <div class="feature-icon-editorial">⏱️</div>
+              <h4 class="feature-heading-editorial" data-i18n="filing_deadline_feature_title">Filing Deadline & Calculations</h4>
+              <p class="feature-body-editorial">
+                Automated statutory filing deadline countdowns under the Limitation Act 1963 and Section 142(1)(b) of the Negotiable Instruments Act.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resources Section -->
+      <section class="section-editorial" id="resources">
+        <div class="section-container">
+          <div class="section-header-editorial">
+            <div class="section-kicker" data-i18n="statutory_repositories_kicker">STATUTORY REPOSITORIES</div>
+            <h2 class="section-title-editorial" data-i18n="statutory_sources_title">Authoritative Legal Sources</h2>
+            <p class="section-subtitle-editorial" data-i18n="statutory_sources_desc">
+              LegalConnect integrates strictly with official government legislative and judicial databases.
+            </p>
+          </div>
+
+          <div class="resources-table-wrapper table-responsive">
+            <table class="resources-table">
+              <thead>
+                <tr>
+                  <th data-i18n="repo_th_repo">Repository</th>
+                  <th data-i18n="repo_th_domain">Official Domain</th>
+                  <th data-i18n="repo_th_level">Authority Level</th>
+                  <th data-i18n="repo_th_app">Application</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>India Code Legislative Repository</strong></td>
+                  <td><code>indiacode.nic.in</code></td>
+                  <td>Primary Central Statutes</td>
+                  <td>NI Act, Limitation Act, DPDP Act, BSA</td>
+                </tr>
+                <tr>
+                  <td><strong>Supreme Court e-SCR Reports</strong></td>
+                  <td><code>main.sci.gov.in</code></td>
+                  <td>Apex Judicial Precedent</td>
+                  <td>Binding Constitutional & Civil Precedents</td>
+                </tr>
+                <tr>
+                  <td><strong>High Court of Karnataka</strong></td>
+                  <td><code>karnatakahi.courtnic.in</code></td>
+                  <td>State High Court Precedent</td>
+                  <td>Jurisdictional Rulings & Court Orders</td>
+                </tr>
+                <tr>
+                  <td><strong>The Gazette of India</strong></td>
+                  <td><code>egazette.gov.in</code></td>
+                  <td>Official Enactments</td>
+                  <td>Commencement Dates & Statutory Rules</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Public Law Firm Footer -->
+      <footer class="public-footer">
+        <div class="footer-container">
+          <div class="footer-grid">
+            <div class="footer-col brand-col">
+              <div class="footer-brand">
+                <span class="footer-emblem">§</span>
+                <span class="footer-brand-name">LegalConnect</span>
+              </div>
+              <p class="footer-mission" data-i18n="footer_mission">
+                A public legal operating system dedicated to transparent dispute resolution, cryptographic evidence preservation, and ethical practitioner connectivity across India.
+              </p>
+              <div class="footer-meta-pill" data-i18n="footer_bci_strict">Strictly Compliant with BCI Rule 36</div>
+            </div>
+
+            <div class="footer-col">
+              <div class="footer-col-title" data-i18n="footer_nav_heading">Navigation</div>
+              <ul class="footer-links">
+                <li><a href="#about" data-i18n="nav_about">About LegalConnect</a></li>
+                <li><a href="#how-it-works" data-i18n="nav_how_it_works">How It Works</a></li>
+                <li><a href="#for-clients" data-i18n="nav_for_clients">For Clients & Litigants</a></li>
+                <li><a href="#for-advocates" data-i18n="nav_for_advocates">For Advocates</a></li>
+                <li><a href="#resources" data-i18n="nav_resources">Authoritative Repositories</a></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <div class="footer-col-title" data-i18n="footer_portals_heading">Portals</div>
+              <ul class="footer-links">
+                <li><a href="#" onclick="window.app.switchRole('LITIGANT'); return false;" data-i18n="role_litigant">Citizen Legal Intake</a></li>
+                <li><a href="#" onclick="window.app.handleAdvocateEntry(); return false;" data-i18n="role_advocate">Advocate Portal</a></li>
+                <li><a href="#" onclick="window.app.switchRole('SME'); return false;" data-i18n="role_sme">SME Legal Operations</a></li>
+                <li><a href="#" onclick="window.app.handleAdminEntry(); return false;" data-i18n="role_admin">Compliance Admin Login</a></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <div class="footer-col-title" data-i18n="footer_disclosures_heading">Regulatory Disclosures</div>
+              <p class="footer-disclosure-text" data-i18n="footer_disclosure_text">
+                Under Bar Council of India Rule 36, this site does not solicit work or advertise services. Information provided is for procedural guidance only and does not constitute formal legal representation.
+              </p>
+              <div style="margin-top: 12px;">
+                <a href="javascript:void(0)" onclick="window.app.openDisclaimerModal()" class="footer-disclaimer-link" data-i18n="footer_terms_link">
+                  Full Statutory Notice & Terms →
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="footer-bottom">
+            <div class="footer-copy" data-i18n="footer_copyright">
+              © 2026 LegalConnect. All rights reserved. Technology infrastructure compliant with DPDP Act 2023 & BSA 2023.
+            </div>
+            <div class="footer-bottom-links">
+              <a href="javascript:void(0)" onclick="window.app.openDisclaimerModal()" data-i18n="footer_link_bci">BCI Disclaimer</a>
+              <a href="javascript:void(0)" onclick="window.app.openDisclaimerModal()" data-i18n="footer_link_privacy">Privacy Policy</a>
+              <a href="javascript:void(0)" onclick="window.app.handleAdminEntry()" data-i18n="footer_link_admin">Admin Console</a>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 1. LITIGANT / CITIZEN VIEW PANEL          -->
+    <!-- ========================================== -->
+    <section class="view-panel" id="view-litigant">
+
+      <!-- Guided Intake Card (Hero) -->
+      <div class="card client-intake-hero">
+        <div class="card-header intake-hero-header">
+          <div>
+            <h2 class="card-title intake-hero-title" data-i18n="intake_title">What happened?</h2>
+            <div class="card-subtitle intake-hero-subtitle" data-i18n="intake_subtitle">
+              Tell us what happened in your own words. You don't need to know the legal terms.
+            </div>
+          </div>
+          <div class="intake-badges-wrap" style="display: flex; gap: 8px; align-items: center;">
+            <span class="badge badge-navy" id="litigantUserBadge" style="display: none;">Citizen: Active</span>
+            <span class="badge badge-emerald">DPDP Sec 6 Ready</span>
           </div>
         </div>
 
-        <!-- Affirmative DPDP Consent -->
-        <div class="consent-box">
-          <input type="checkbox" id="dpdpConsentCheckbox" class="consent-checkbox" checked>
-          <label for="dpdpConsentCheckbox" class="consent-text" data-i18n="dpdp_consent_label">
-            I affirmatively grant consent under Section 6 of the Digital Personal Data Protection Act, 2023 for LegalConnect to process my grievance details and generate encrypted vault records.
-          </label>
+        <div class="form-group intake-form-group">
+          <label class="form-label" for="intakeNarrative" data-i18n="narrative_label">What happened?</label>
+          <div class="narrative-textarea-wrapper">
+            <textarea class="form-textarea intake-hero-textarea" id="intakeNarrative" aria-label="What happened?" data-i18n-aria-label="narrative_label" data-i18n-placeholder="narrative_placeholder" placeholder="Example: I gave a cheque to someone, but the bank returned it unpaid..."></textarea>
+
+            <!-- Voice Input Action Bar -->
+            <div class="intake-voice-bar">
+              <button type="button" class="btn-voice" id="voiceInputBtn" aria-label="Speak your problem" data-i18n-aria-label="voice_input_aria" data-i18n-title="speak_your_problem">
+                <span class="voice-mic-icon" aria-hidden="true">🎙️</span>
+                <span class="voice-btn-text" id="voiceBtnText" data-i18n="speak_your_problem">Speak your problem</span>
+                <span class="voice-pulse-ring" aria-hidden="true"></span>
+              </button>
+              <span class="voice-listening-hint" id="voiceListeningHint" style="display: none;" data-i18n="listening_hint">Listening… Speak clearly</span>
+            </div>
+          </div>
+
+          <!-- Plain-Language Example Prompts -->
+          <div class="quick-prompts-container">
+            <span class="quick-prompts-label" data-i18n="examples_label">Examples:</span>
+            <div class="quick-prompts-list">
+              <button type="button" class="prompt-chip" data-prompt-key="example_prompt_cheque" data-text="Someone gave me a cheque, but the bank returned it." data-i18n="example_prompt_cheque">Someone gave me a cheque, but the bank returned it.</button>
+              <button type="button" class="prompt-chip" data-prompt-key="example_prompt_salary" data-text="My employer has not paid my salary." data-i18n="example_prompt_salary">My employer has not paid my salary.</button>
+              <button type="button" class="prompt-chip" data-prompt-key="example_prompt_deposit" data-text="My landlord has not returned my security deposit." data-i18n="example_prompt_deposit">My landlord has not returned my security deposit.</button>
+              <button type="button" class="prompt-chip" data-prompt-key="example_prompt_builder" data-text="The builder has delayed my apartment." data-i18n="example_prompt_builder">The builder has delayed my apartment.</button>
+            </div>
+          </div>
         </div>
 
-        <button class="btn btn-primary" id="submitIntakeBtn" data-i18n="submit_intake">
-          Analyze Grievance & Extract Claims
+        <!-- Affirmative DPDP Consent (Short presentation with "Read more") -->
+        <div class="consent-box">
+          <div class="consent-main-row">
+            <input type="checkbox" id="dpdpConsentCheckbox" class="consent-checkbox" checked>
+            <div class="consent-text-wrap">
+              <label for="dpdpConsentCheckbox" class="consent-text" data-i18n="dpdp_consent_short">
+                I agree that LegalConnect may use the information I provide to prepare this case summary and workflow.
+              </label>
+              <button type="button" class="consent-read-more-link" id="consentReadMoreBtn" onclick="window.app.toggleConsentDetails()" data-i18n="read_more" aria-expanded="false" aria-controls="consentFullDetails">Read more</button>
+            </div>
+          </div>
+          <div class="consent-expanded-details" id="consentFullDetails" style="display: none;">
+            <p class="consent-expanded-text" data-i18n="dpdp_consent_label">
+              I affirmatively grant consent under Section 6 of the Digital Personal Data Protection Act, 2023 for LegalConnect to process my grievance details and generate encrypted vault records.
+            </p>
+            <p class="consent-expanded-sub">
+              Litigants possess enforceable statutory rights of access, correction, and erasure under DPDP Act 2023. All evidence documents are hashed client-side with SHA-256 before transmission. Platform processing does not constitute formal legal representation.
+            </p>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-submit-hero" id="submitIntakeBtn" data-i18n="submit_intake">
+          Understand my situation →
         </button>
       </div>
 
-      <!-- Matter Intake Analysis Result -->
-      <div class="card" id="intakeResultsCard" style="display: none;">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Active Matter Workspace: LC-BLR-2026-0042</h2>
-            <div class="card-subtitle">Formulated Cause of Action & Recommended Court Forum</div>
-          </div>
-          <span class="badge badge-amber" id="matterStatusPill">SEEKER_CONSENTED</span>
-        </div>
+      <!-- Matter Intake Analysis Result & Client Matter Workspace -->
+      <div class="card client-result-card client-matter-workspace" id="intakeResultsCard" style="display: none;">
 
-        <div class="grid-2col">
-          <div style="background: #F8FAFC; padding: 14px; border-radius: 8px; border: 1px solid #E2E8F0;">
-            <div style="font-size: 12px; color: #64748B; font-weight: 600;">EXTRACTED CLAIM / CAUSE OF ACTION</div>
-            <div style="font-size: 15px; font-weight: 700; color: #0B192C; margin-top: 4px;" id="matterSummaryPill">
-              Dishonour of Cheque under Section 138 Negotiable Instruments Act
+        <!-- Editorial Case Header -->
+        <header class="matter-editorial-header">
+          <div class="matter-header-top">
+            <div class="matter-header-pre">
+              <span class="matter-label-tag" data-i18n="matter_label">Matter</span>
+              <span class="matter-id-code" id="matterIdCode">LC-BLR-2026-0042</span>
+              <span class="badge badge-sand" id="matterDemoResultBadge" data-i18n="demo_result_badge">DEMO RESULT</span>
             </div>
-          </div>
-          <div style="background: #F8FAFC; padding: 14px; border-radius: 8px; border: 1px solid #E2E8F0;">
-            <div style="font-size: 12px; color: #64748B; font-weight: 600;">RECOMMENDED JURISDICTION COURT</div>
-            <div style="font-size: 15px; font-weight: 700; color: #0B192C; margin-top: 4px;" id="matterForumPill">
-              JMFC / Metropolitan Magistrate Court, Bengaluru
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- CaseGraph Interactive Visualizer -->
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title" data-i18n="casegraph_title">CaseGraph™ Persistent Knowledge Topology</h2>
-            <div class="card-subtitle" data-i18n="casegraph_subtitle">
-              Deterministic 12-node relational graph mapping facts, claims, evidence hashes, and statutes.
-            </div>
-          </div>
-          <span class="badge badge-emerald">Deterministic Ontology</span>
-        </div>
-
-        <div class="casegraph-wrapper">
-          <div class="casegraph-toolbar">
-            <div class="graph-legend">
-              <div class="legend-item"><span class="legend-color" style="background: #0B192C;"></span> Matter</div>
-              <div class="legend-item"><span class="legend-color" style="background: #1E3E62;"></span> Party</div>
-              <div class="legend-item"><span class="legend-color" style="background: #D97706;"></span> Claim</div>
-              <div class="legend-item"><span class="legend-color" style="background: #059669;"></span> Evidence</div>
-              <div class="legend-item"><span class="legend-color" style="background: #7C3AED;"></span> Statute</div>
-              <div class="legend-item"><span class="legend-color" style="background: #0284C7;"></span> Citation</div>
-              <div class="legend-item"><span class="legend-color" style="background: #DC2626;"></span> Deadline</div>
-            </div>
-            <span style="font-size: 11px; color: #94A3B8;">Click any node to inspect properties</span>
-          </div>
-
-          <!-- SVG Canvas Container -->
-          <div class="graph-svg-container" id="casegraphCanvas"></div>
-
-          <!-- Evidentiary Gap Alert -->
-          <div class="graph-gap-alert" id="casegraphGapAlert" style="display: flex;">
-            <span>⚠️</span>
-            <span data-i18n="evidentiary_gap_alert">Evidentiary Gap Detected: 1 claim lacks substantiating primary evidence.</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Case Readiness & Evidence Matrix Card -->
-      <div class="card" id="caseReadinessCard">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Case Readiness Engine & Evidence Matrix</h2>
-            <div class="card-subtitle">
-              Dynamic admissibility scoring, evidentiary gap detection, and statutory fact-evidence linkage.
-            </div>
-          </div>
-          <span class="badge badge-emerald" id="readinessScoreBadge">85% Evidentiary Readiness</span>
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #1E293B; margin-bottom: 4px;">
-            <span>Case Readiness Score</span>
-            <span id="readinessScoreText">85%</span>
-          </div>
-          <div class="progress-bar-container">
-            <div class="progress-bar-fill" id="readinessProgressBar" style="width: 85%;"></div>
-          </div>
-        </div>
-
-        <div class="grid-2col" style="margin-bottom: 16px;">
-          <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 14px;">
-            <div style="font-size: 12px; font-weight: 700; color: #166534; margin-bottom: 6px;">EVIDENTIARY STRENGTHS</div>
-            <ul style="font-size: 13px; color: #15803D; margin-left: 18px; line-height: 1.6;" id="readinessStrengthsList">
-              <li>Primary dishonour memo authenticated with bank return code</li>
-              <li>Statutory demand notice issued within 30-day window</li>
-            </ul>
-          </div>
-          <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 14px;">
-            <div style="font-size: 12px; font-weight: 700; color: #991B1B; margin-bottom: 6px;">MISSING EVIDENTIARY GAPS</div>
-            <ul style="font-size: 13px; color: #B91C1C; margin-left: 18px; line-height: 1.6;" id="readinessGapsList">
-              <li>Postal consignment tracking delivery certificate required</li>
-            </ul>
-          </div>
-        </div>
-
-        <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
-          Statutory Evidence Matrix
-        </h3>
-        <table class="vault-doc-table">
-          <thead>
-            <tr>
-              <th>Legal Claim / Ingredient</th>
-              <th>Material Fact</th>
-              <th>Primary Evidence</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="evidenceMatrixBody">
-            <tr>
-              <td><strong>NI Act Sec 138 (Cheque Issuance)</strong></td>
-              <td>Cheque No. 492019 for ₹3,50,000 issued for debt repayment</td>
-              <td>Original Cheque Leaf</td>
-              <td><span class="matrix-badge-satisfied">Satisfied</span></td>
-            </tr>
-            <tr>
-              <td><strong>NI Act Sec 138 (Dishonour Memo)</strong></td>
-              <td>Returned unpaid due to Insufficient Funds on 12-Feb-2026</td>
-              <td>Axis Bank Return Memo</td>
-              <td><span class="matrix-badge-satisfied">Satisfied</span></td>
-            </tr>
-            <tr>
-              <td><strong>NI Act Sec 138 (Demand Notice)</strong></td>
-              <td>Speed post notice dispatched within 30 days</td>
-              <td>Speed Post Receipt</td>
-              <td><span class="matrix-badge-satisfied">Satisfied</span></td>
-            </tr>
-            <tr>
-              <td><strong>NI Act Sec 138 (Service of Notice)</strong></td>
-              <td>Notice served on respondent drawer</td>
-              <td>India Post Tracking Report</td>
-              <td><span class="matrix-badge-gap">Pending Delivery Proof</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Procedural Roadmap, Tasks, Limitation Radar & Instructions Card -->
-      <div class="card" id="roadmapTasksCard">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Procedural Roadmap & Limitation Radar</h2>
-            <div class="card-subtitle">
-              Prioritized procedural action steps, statutory limitation countdowns, and formal lawyer instructions.
-            </div>
-          </div>
-          <span class="badge badge-amber" id="limitationBadge">21 Days Remaining</span>
-        </div>
-
-        <!-- Limitation Radar Banner -->
-        <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
-          <div style="font-weight: 700; color: #1E40AF; font-size: 13px; margin-bottom: 4px;">
-            Statutory Limitation Tracker: Section 142(1)(b) Negotiable Instruments Act, 1881
-          </div>
-          <div style="font-size: 13px; color: #2563EB;">
-            Statutory complaint filing deadline: <strong>30 days</strong> from expiration of 15-day notice period.
-            <strong>Current countdown: 21 days remaining</strong> before limitation expiry.
-          </div>
-        </div>
-
-        <div class="grid-2col" style="margin-bottom: 16px;">
-          <!-- Next Actions -->
-          <div>
-            <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
-              Prioritized Next Actions
-            </h3>
-            <div id="nextActionsContainer">
-              <div class="action-card high-priority">
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Procure India Post Delivery Tracking Certificate</div>
-                  <div style="font-size: 12px; color: #64748B;">Establish date of service to fix limitation period start date</div>
-                </div>
-                <span class="badge badge-amber">Urgent</span>
-              </div>
-              <div class="action-card">
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Prepare Section 142 Criminal Complaint Draft</div>
-                  <div style="font-size: 12px; color: #64748B;">Draft complaint for filing before JMFC Court Bengaluru</div>
-                </div>
-                <span class="badge badge-navy">Procedural</span>
-              </div>
+            <div class="matter-header-status-wrap">
+              <span class="matter-status-label" data-i18n="status_label">Status</span>
+              <span class="badge badge-amber" id="matterStatusPill">SEEKER_CONSENTED</span>
             </div>
           </div>
 
-          <!-- Interactive Procedural Tasks -->
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-              <h3 style="font-size: 14px; font-weight: 700; color: #0B192C;">
-                Procedural Tasks
-              </h3>
-              <button class="btn btn-secondary btn-sm" onclick="window.app.promptAddTask()">+ Add Task</button>
-            </div>
-            <div id="taskListContainer">
-              <div class="task-item">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <input type="checkbox" class="task-checkbox" checked onchange="window.app.toggleTask('t1', this)">
-                  <span>Gather original cheque and bank memo</span>
-                </div>
-                <span class="badge badge-emerald">Done</span>
-              </div>
-              <div class="task-item">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('t2', this)">
-                  <span>Download India Post consignment tracking pod</span>
-                </div>
-                <span class="badge badge-amber">Pending</span>
-              </div>
-              <div class="task-item">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('t3', this)">
-                  <span>Review complaint draft with assigned advocate</span>
-                </div>
-                <span class="badge badge-navy">Scheduled</span>
-              </div>
-            </div>
-          </div>
-        </div>
+          <h2 class="matter-editorial-title" id="matterEditorialTitle">
+            <span data-i18n="situation_appears_prefix">Your situation appears to involve</span>
+            <span class="plain-result-highlight" id="plainSummaryHighlight">a bounced cheque.</span>
+          </h2>
+          <p class="plain-result-sub" data-i18n="here_is_what_next">Here is what to do next.</p>
 
-        <!-- Lawyer Instructions & Signing -->
-        <div style="border-top: 1px solid #E2E8F0; padding-top: 14px;">
-          <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 8px;">
-            Lawyer Instructions & Affirmations
-          </h3>
-          <div class="action-card" id="instructionItem-1">
-            <div>
-              <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Instruction: Formal Verification of Complaint Affidavit</div>
-              <div style="font-size: 12px; color: #64748B;">From Adv. Rajeshwari Hegde: "Please affirm the stated factual dates of cheque deposit and speed post notice issuance."</div>
-            </div>
-            <button class="btn btn-primary btn-sm" id="signInstructionBtn" onclick="window.app.openSignInstructionModal('ins-101')">
-              Sign & Affirm Instruction
+          <!-- Simple Progress Indicator: INTAKE → LAWYER → DOCUMENTS → FILING -->
+          <div class="matter-header-stage-strip" aria-label="Case Stages">
+            <span class="stage-step is-active" data-stage="intake">
+              <span class="stage-name" data-i18n="stage_intake">INTAKE</span>
+            </span>
+            <span class="stage-arrow">→</span>
+            <span class="stage-step" data-stage="lawyer">
+              <span class="stage-name" data-i18n="stage_lawyer">LAWYER</span>
+            </span>
+            <span class="stage-arrow">→</span>
+            <span class="stage-step" data-stage="documents">
+              <span class="stage-name" data-i18n="stage_documents">DOCUMENTS</span>
+            </span>
+            <span class="stage-arrow">→</span>
+            <span class="stage-step" data-stage="filing">
+              <span class="stage-name" data-i18n="stage_filing">FILING</span>
+            </span>
+          </div>
+        </header>
+
+        <!-- NEXT STEP (THE DOMINANT, LARGEST ELEMENT ON THE PAGE) -->
+        <section class="result-block next-step-hero-card" id="nextStepHeroCard" aria-label="Primary Next Step">
+          <div class="next-step-badge-row">
+            <span class="next-step-badge" data-i18n="next_step_label">NEXT STEP</span>
+          </div>
+          <h2 class="next-step-primary-instruction" id="nextStepInstruction">
+            Upload your cheque return memo
+          </h2>
+          <p class="next-step-description" id="nextStepSubtext">
+            Having the bank's return memo with the official unpaid reason code is essential before issuing a statutory notice or complaint.
+          </p>
+          <div class="next-step-actions">
+            <button type="button" class="btn btn-next-step" id="nextStepActionBtn" onclick="window.app.handleNextStepAction()">
+              Go to document vault →
             </button>
           </div>
-          <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
-            <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.closeMatter()">
-              Close Matter Workspace
-            </button>
-          </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- Cryptographic Evidence Vault -->
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title" data-i18n="vault_title">Cryptographic Evidence Vault</h2>
-            <div class="card-subtitle" data-i18n="vault_subtitle">
-              Client-side SHA-256 streaming hashing & automated draft BSA Section 63 Schedule Part A/B certificate facility.
+        <!-- PROGRESS TIMELINE (Immediately below Next Step area) -->
+        <section class="matter-timeline-bar" id="matterTimelineBar" aria-label="Matter Lifecycle Timeline">
+          <div class="timeline-step is-complete" data-step="1">
+            <div class="timeline-num">01</div>
+            <div class="timeline-info">
+              <span class="timeline-title" data-i18n="stage_01_intake">01 Intake</span>
+              <span class="timeline-state" data-i18n="stage_status_submitted">Recorded</span>
+            </div>
+            <div class="timeline-divider"></div>
+          </div>
+          <div class="timeline-step is-current" data-step="2">
+            <div class="timeline-num">02</div>
+            <div class="timeline-info">
+              <span class="timeline-title" data-i18n="stage_02_lawyer">02 Lawyer</span>
+              <span class="timeline-state" data-i18n="stage_status_action_needed">Action needed</span>
+            </div>
+            <div class="timeline-divider"></div>
+          </div>
+          <div class="timeline-step" data-step="3">
+            <div class="timeline-num">03</div>
+            <div class="timeline-info">
+              <span class="timeline-title" data-i18n="stage_03_documents">03 Documents</span>
+              <span class="timeline-state" data-i18n="stage_status_in_progress">Verification</span>
+            </div>
+            <div class="timeline-divider"></div>
+          </div>
+          <div class="timeline-step" data-step="4">
+            <div class="timeline-num">04</div>
+            <div class="timeline-info">
+              <span class="timeline-title" data-i18n="stage_04_filing">04 Filing</span>
+              <span class="timeline-state" data-i18n="stage_status_pending">Pending</span>
             </div>
           </div>
-          <span class="badge badge-emerald">SHA-256 Verified</span>
+        </section>
+
+        <!-- MATTER WORKSPACE SECTIONS NAVIGATION TABS -->
+        <nav class="matter-workspace-nav" aria-label="Matter Sections">
+          <div class="matter-nav-tabs" role="tablist" id="matterWorkspaceTabs">
+            <button type="button" class="matter-tab-btn active" role="tab" id="tabBtnOverview" aria-selected="true" data-tab="tab-overview" onclick="window.app.switchMatterTab('tab-overview')">
+              <span data-i18n="tab_overview">Overview</span>
+            </button>
+            <button type="button" class="matter-tab-btn" role="tab" id="tabBtnDocuments" aria-selected="false" data-tab="tab-documents" onclick="window.app.switchMatterTab('tab-documents')">
+              <span data-i18n="tab_documents">Documents</span>
+            </button>
+            <button type="button" class="matter-tab-btn" role="tab" id="tabBtnEvidence" aria-selected="false" data-tab="tab-evidence" onclick="window.app.switchMatterTab('tab-evidence')">
+              <span data-i18n="tab_evidence">Documents & Evidence</span>
+            </button>
+            <button type="button" class="matter-tab-btn" role="tab" id="tabBtnCaseMap" aria-selected="false" data-tab="tab-casemap" onclick="window.app.switchMatterTab('tab-casemap')">
+              <span data-i18n="tab_casemap">Case Map</span>
+            </button>
+            <button type="button" class="matter-tab-btn" role="tab" id="tabBtnAiAnalysis" aria-selected="false" data-tab="tab-aianalysis" onclick="window.app.switchMatterTab('tab-aianalysis')">
+              <span data-i18n="tab_aianalysis">AI Analysis</span>
+            </button>
+            <button type="button" class="matter-tab-btn" role="tab" id="tabBtnActivity" aria-selected="false" data-tab="tab-activity" onclick="window.app.switchMatterTab('tab-activity')">
+              <span data-i18n="tab_activity">Activity</span>
+            </button>
+          </div>
+        </nav>
+
+        <!-- ============================================== -->
+        <!-- TAB 1: OVERVIEW PANEL                          -->
+        <!-- ============================================== -->
+        <div class="matter-tab-panel active" id="tab-overview" role="tabpanel" aria-labelledby="tabBtnOverview">
+
+          <!-- Clarifying Questions Container (Appears when narrative is missing material facts) -->
+          <div id="matterClarifyingQuestionsBlock" class="result-block" style="display: none; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 16px; margin-bottom: 20px;"></div>
+
+          <!-- Legal Basis & Recommended Court -->
+          <div class="result-block what-this-looks-like-block">
+            <div class="result-kicker" data-i18n="what_this_looks_like">WHAT THIS LOOKS LIKE</div>
+            <div class="legal-basis-box">
+              <div class="legal-basis-row">
+                <span class="legal-basis-label" data-i18n="legal_basis_label">Legal basis:</span>
+                <span class="legal-basis-value" id="matterSummaryPill">Dishonour of Cheque under Section 138 Negotiable Instruments Act</span>
+              </div>
+              <div class="legal-basis-row">
+                <span class="legal-basis-label" data-i18n="recommended_court_label">Recommended court:</span>
+                <span class="legal-basis-value" id="matterForumPill">JMFC / Metropolitan Magistrate Court, Bengaluru</span>
+              </div>
+              <div class="legal-basis-disclaimer" data-i18n="disclaimer_note">
+                Based on the information provided. This is a possible legal pathway, not a judicial determination.
+              </div>
+            </div>
+          </div>
+
+          <!-- Filing Deadline -->
+          <div class="result-block filing-deadline-block">
+            <div class="result-kicker" data-i18n="filing_deadline_label">FILING DEADLINE</div>
+            <div class="deadline-presentation-card">
+              <div class="deadline-numbers">
+                <div class="deadline-countdown-display" id="resultDeadlineCountdown">21 days remaining</div>
+                <div class="deadline-exact-date-display" id="resultExactDateDisplay" style="display: none;"></div>
+              </div>
+              <p class="deadline-caption" id="resultDeadlineCaption">
+                Statutory complaint filing deadline: 30 days from expiration of 15-day notice period under Section 142(1)(b) Negotiable Instruments Act.
+              </p>
+            </div>
+          </div>
+
+          <!-- Documents Needed Checklist (Objective, No Winning Probability) -->
+          <div class="result-block what-you-need-block">
+            <div class="result-kicker" data-i18n="what_you_may_need">WHAT YOU MAY NEED</div>
+
+            <div class="checklist-status-header">
+              <span class="badge badge-emerald" id="docReadyCountBadge">3 of 4 documents ready</span>
+              <span class="badge badge-amber" id="docNeededBadge">1 document still needed</span>
+            </div>
+
+            <div class="needed-documents-list" id="neededDocumentsList">
+              <div class="needed-doc-row ready">
+                <div class="needed-doc-info">
+                  <span class="doc-icon">✓</span>
+                  <span class="doc-title">Original Cheque Leaf</span>
+                </div>
+                <span class="badge badge-emerald">Ready</span>
+              </div>
+              <div class="needed-doc-row ready">
+                <div class="needed-doc-info">
+                  <span class="doc-icon">✓</span>
+                  <span class="doc-title">Bank Return Memo</span>
+                </div>
+                <span class="badge badge-emerald">Ready</span>
+              </div>
+              <div class="needed-doc-row ready">
+                <div class="needed-doc-info">
+                  <span class="doc-icon">✓</span>
+                  <span class="doc-title">Speed Post Dispatch Receipt</span>
+                </div>
+                <span class="badge badge-emerald">Ready</span>
+              </div>
+              <div class="needed-doc-row pending">
+                <div class="needed-doc-info">
+                  <span class="doc-icon">⚠️</span>
+                  <span class="doc-title">India Post Delivery Tracking Proof</span>
+                </div>
+                <span class="badge badge-amber">Still needed</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ready for an Advocate? Connection Card -->
+          <div class="result-block advocate-connection-block">
+            <div class="advocate-connection-card">
+              <div class="advocate-connection-text">
+                <h4 class="advocate-connection-title" data-i18n="ready_for_advocate_title">Ready for an advocate?</h4>
+                <p class="advocate-connection-desc" data-i18n="ready_for_advocate_desc">
+                  Discuss your matter with a qualified advocate. Connect with an enrolled, Bar Council–verified advocate to guide your next steps.
+                </p>
+              </div>
+              <button type="button" class="btn btn-primary" id="findAdvocateResultBtn" onclick="window.app.scrollToAdvocates()" data-i18n="find_advocate_cta">
+                Find an advocate →
+              </button>
+            </div>
+          </div>
+
+          <!-- Technical & Legal Details Summary Accordion -->
+          <div class="result-block technical-details-block">
+            <details class="technical-details-accordion" id="technicalDetailsAccordion">
+              <summary class="details-accordion-summary">
+                <span class="details-summary-title" data-i18n="details_expand_label">
+                  Legal & technical details (Case map, evidence verification, statutory matrix)
+                </span>
+                <span class="details-summary-arrow">▾</span>
+              </summary>
+              <div class="details-accordion-body">
+                <p style="font-size: 13px; color: #475569; margin-bottom: 12px;">
+                  All statutory ingredients, cryptographic fingerprints, and visual case maps are organized into the dedicated matter tabs above:
+                </p>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.app.switchMatterTab('tab-documents')">View Evidence Matrix →</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.app.switchMatterTab('tab-evidence')">View Documents & Vault →</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.app.switchMatterTab('tab-casemap')">View Case Map →</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.app.switchMatterTab('tab-aianalysis')">View AI Analysis →</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.app.switchMatterTab('tab-activity')">View Activity & Roadmap →</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
         </div>
 
-        <div class="vault-dropzone" id="vaultDropzone">
-          <input type="file" id="vaultFileInput" style="display: none;">
-          <div class="vault-icon">📁</div>
-          <div style="font-weight: 600; color: #1E293B;" data-i18n="dropzone_prompt">
-            Click or drag & drop documents (PDF, JPG, PNG) to compute SHA-256 and store in encrypted vault
-          </div>
-          <div style="font-size: 12px; color: #64748B; margin-top: 4px;">
-            In-browser Web Crypto API execution • Zero plaintext leakage
+        <!-- ============================================== -->
+        <!-- TAB 2: DOCUMENTS (WHAT MUST BE PROVEN MATRIX)  -->
+        <!-- ============================================== -->
+        <div class="matter-tab-panel" id="tab-documents" role="tabpanel" aria-labelledby="tabBtnDocuments" style="display: none;">
+          <div class="card" id="caseReadinessCard" style="margin-bottom: 0;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="what_must_be_proven">What must be proven</h3>
+                <div class="card-subtitle">
+                  Objective checklist and evidentiary verification of what must be proven.
+                </div>
+              </div>
+              <span class="badge badge-emerald" id="readinessScoreBadge">3 of 4 documents ready</span>
+            </div>
+
+            <div style="margin-bottom: 16px;">
+              <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #1E293B; margin-bottom: 4px;">
+                <span data-i18n="readiness_label">Documents ready</span>
+                <span id="readinessScoreText">3 of 4 verified</span>
+              </div>
+              <div class="progress-bar-container">
+                <div class="progress-bar-fill" id="readinessProgressBar" style="width: 75%;"></div>
+              </div>
+            </div>
+
+            <div class="grid-2col" style="margin-bottom: 16px;">
+              <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 14px;">
+                <div style="font-size: 12px; font-weight: 700; color: #166534; margin-bottom: 6px;">VERIFIED DOCUMENTS</div>
+                <ul style="font-size: 13px; color: #15803D; margin-left: 18px; line-height: 1.6;" id="readinessStrengthsList">
+                  <li>Primary dishonour memo authenticated with bank return code</li>
+                  <li>Statutory demand notice issued within 30-day window</li>
+                </ul>
+              </div>
+              <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 14px;">
+                <div style="font-size: 12px; font-weight: 700; color: #991B1B; margin-bottom: 6px;" data-i18n="missing_document">Missing document</div>
+                <ul style="font-size: 13px; color: #B91C1C; margin-left: 18px; line-height: 1.6;" id="readinessGapsList">
+                  <li>Postal consignment tracking delivery certificate required</li>
+                </ul>
+              </div>
+            </div>
+
+            <h4 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
+              Statutory Evidence Matrix
+            </h4>
+            <div class="table-responsive">
+              <table class="vault-doc-table">
+                <thead>
+                  <tr>
+                    <th>Legal Claim / Requirement</th>
+                    <th>Material Fact</th>
+                    <th>Primary Evidence</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="evidenceMatrixBody">
+                  <tr>
+                    <td><strong>NI Act Sec 138 (Cheque Issuance)</strong></td>
+                    <td>Cheque No. 492019 for ₹3,50,000 issued for debt repayment</td>
+                    <td>Original Cheque Leaf</td>
+                    <td><span class="matrix-badge-satisfied">Satisfied</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>NI Act Sec 138 (Dishonour Memo)</strong></td>
+                    <td>Returned unpaid due to Insufficient Funds on 12-Feb-2026</td>
+                    <td>Axis Bank Return Memo</td>
+                    <td><span class="matrix-badge-satisfied">Satisfied</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>NI Act Sec 138 (Demand Notice)</strong></td>
+                    <td>Speed post notice dispatched within 30 days</td>
+                    <td>Speed Post Receipt</td>
+                    <td><span class="matrix-badge-satisfied">Satisfied</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>NI Act Sec 138 (Service of Notice)</strong></td>
+                    <td>Notice served on respondent drawer</td>
+                    <td>India Post Tracking Report</td>
+                    <td><span class="matrix-badge-gap">Pending Delivery Proof</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <table class="vault-doc-table">
-          <thead>
-            <tr>
-              <th data-i18n="doc_name">Document Name</th>
-              <th data-i18n="doc_hash">SHA-256 Digest</th>
-              <th data-i18n="doc_status">Integrity Status</th>
-              <th data-i18n="doc_action">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="vaultTableBody"></tbody>
-        </table>
+        <!-- ============================================== -->
+        <!-- TAB 3: EVIDENCE (DOCUMENTS & EVIDENCE VAULT)   -->
+        <!-- ============================================== -->
+        <div class="matter-tab-panel" id="tab-evidence" role="tabpanel" aria-labelledby="tabBtnEvidence" style="display: none;">
+          <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="evidence_title">Documents & Evidence</h3>
+                <div class="card-subtitle" data-i18n="evidence_explainer">
+                  Upload your documents. LegalConnect creates a tamper-evident fingerprint so changes can be detected.
+                </div>
+              </div>
+              <span class="badge badge-emerald">Fingerprint Verified</span>
+            </div>
+
+            <div class="vault-dropzone" id="vaultDropzone">
+              <input type="file" id="vaultFileInput" style="display: none;">
+              <div class="vault-icon">📁</div>
+              <div style="font-weight: 600; color: #1E293B;" data-i18n="dropzone_prompt">
+                Click or drag & drop documents (PDF, JPG, PNG) to compute document fingerprint and store in vault
+              </div>
+              <div style="font-size: 12px; color: #64748B; margin-top: 4px;">
+                Client-side cryptographic verification • Zero plaintext leakage
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="vault-doc-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="doc_name">Document Name</th>
+                    <th data-i18n="doc_hash">Document fingerprint</th>
+                    <th data-i18n="doc_status">Integrity Status</th>
+                    <th data-i18n="doc_action">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="vaultTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- TAB 4: CASE MAP (INTERACTIVE VISUALIZER)       -->
+        <!-- ============================================== -->
+        <div class="matter-tab-panel" id="tab-casemap" role="tabpanel" aria-labelledby="tabBtnCaseMap" style="display: none;">
+          <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="case_map_label">Case map</h3>
+                <div class="card-subtitle" data-i18n="casegraph_subtitle">
+                  Visual map connecting facts, parties, claims, and statutory rules.
+                </div>
+              </div>
+              <details class="tech-learn-more-details" style="font-size: 12px; color: var(--color-judicial);">
+                <summary style="cursor: pointer; font-weight: 600;" data-i18n="technical_details_label">Technical details</summary>
+                <div style="margin-top: 6px; color: #475569; line-height: 1.4;">
+                  Case map uses relational graph technology (CaseGraph™) to formally link evidence nodes to causes of action and court forums.
+                </div>
+              </details>
+            </div>
+
+            <div class="casegraph-wrapper">
+              <div class="casegraph-toolbar">
+                <div class="graph-legend">
+                  <div class="legend-item"><span class="legend-color" style="background: #0B192C;"></span> Matter</div>
+                  <div class="legend-item"><span class="legend-color" style="background: #1E3E62;"></span> Party</div>
+                  <div class="legend-item"><span class="legend-color" style="background: #D97706;"></span> Claim</div>
+                  <div class="legend-item"><span class="legend-color" style="background: #059669;"></span> Evidence</div>
+                  <div class="legend-item"><span class="legend-color" style="background: #7C3AED;"></span> Statute</div>
+                  <div class="legend-item"><span class="legend-color" style="background: #0284C7;"></span> Citation</div>
+                  <div class="legend-item"><span class="legend-color" style="background: #DC2626;"></span> Filing deadline</div>
+                </div>
+                <span style="font-size: 11px; color: #94A3B8;">Click any node to inspect properties</span>
+              </div>
+
+              <!-- SVG Canvas Container -->
+              <div class="graph-svg-container" id="casegraphCanvas"></div>
+
+              <!-- Evidentiary Gap Alert -->
+              <div class="graph-gap-alert" id="casegraphGapAlert" style="display: flex;">
+                <span>⚠️</span>
+                <span data-i18n="evidentiary_gap_alert">Missing document: 1 claim lacks supporting primary evidence.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- TAB 5: AI ANALYSIS (CASE SOLVER PIPELINE)      -->
+        <!-- ============================================== -->
+        <div class="matter-tab-panel" id="tab-aianalysis" role="tabpanel" aria-labelledby="tabBtnAiAnalysis" style="display: none;">
+          <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="ai_analysis_title">AI-assisted analysis</h3>
+                <div class="card-subtitle">
+                  Structured legal reasoning brief and limitation analysis.
+                </div>
+              </div>
+              <span class="badge badge-navy">Advisory Brief</span>
+            </div>
+
+            <!-- Mandatory Advisory Notice -->
+            <div class="ai-advisory-banner">
+              <span class="ai-advisory-icon" aria-hidden="true">⚖️</span>
+              <p class="ai-advisory-text" data-i18n="ai_advisory_disclaimer">
+                AI analysis is advisory. Review important information with a qualified advocate.
+              </p>
+            </div>
+
+            <!-- Case Solver Reasoning Pipeline -->
+            <div style="margin-top: 18px; margin-bottom: 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                <h4 style="font-size: 14px; font-weight: 700; color: #0B192C;" data-i18n="casesolver_title">
+                  AI-assisted analysis
+                </h4>
+                <button class="btn btn-emerald btn-sm" id="runSolverBtn" onclick="window.caseSolver.runAnalysis()" data-i18n="run_solver_btn">
+                  Execute legal analysis pipeline
+                </button>
+              </div>
+
+              <div id="pipelineStageList"></div>
+            </div>
+
+            <!-- Solver Results Dossier -->
+            <div id="solverResultsCard" style="display: none; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 20px; margin-top: 16px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <div style="font-weight: 700; font-size: 15px; color: #0B192C;">
+                  Case Brief Dossier: Section 138 Negotiable Instruments Act
+                </div>
+                <span class="badge badge-emerald">10-Point Gatekeeper Cleared</span>
+              </div>
+
+              <div style="margin: 16px 0; font-size: 13px;">
+                <strong data-i18n="what_must_be_proven">What must be proven:</strong>
+                <ul style="margin: 8px 0 0 20px; color: #334155; line-height: 1.6;">
+                  <li>✓ <strong>Ingredient 1 (Drawing of Cheque):</strong> Cheque issued for discharge of debt — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>✓ <strong>Ingredient 2 (Presentation within Validity):</strong> Presented within 3 months — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>✓ <strong>Ingredient 3 (Dishonour by Bank):</strong> Bank return memo stating 'Funds Insufficient' — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>✓ <strong>Ingredient 4 (Statutory Demand Notice):</strong> Speed post demand issued within 30 days — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>⚠️ <strong>Ingredient 5 (Failure to Pay in 15 Days):</strong> India Post delivery tracking confirmation — <span class="badge badge-amber">PENDING PROOF</span></li>
+                </ul>
+              </div>
+
+              <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 12px; border-radius: 6px; font-size: 13px; color: #1E40AF;">
+                <strong>Filing deadline:</strong> Cause of action commences on Day 16 following notice receipt. Statutory complaint filing window: <strong>30 Days</strong> (Section 142(1)(b) NI Act). <strong>Current Status: WITHIN LIMITATION (21 Days Remaining).</strong>
+              </div>
+
+              <div class="cert-disclaimer" style="margin-top: 14px;" data-i18n="upl_disclaimer">
+                Notice: This analysis is an evidence-grounded structural brief and does not constitute formal legal advice. State Bar Council advocate review is mandatory.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- TAB 6: ACTIVITY (ROADMAP, TASKS & AUDIT)       -->
+        <!-- ============================================== -->
+        <div class="matter-tab-panel" id="tab-activity" role="tabpanel" aria-labelledby="tabBtnActivity" style="display: none;">
+          <div class="card" id="roadmapTasksCard" style="margin-bottom: 0;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="activity_title">Activity & Tasks</h3>
+                <div class="card-subtitle" data-i18n="activity_subtitle">
+                  Prioritized action steps, filing deadline countdown, and lawyer instructions.
+                </div>
+              </div>
+              <span class="badge badge-amber" id="limitationBadge">21 Days Remaining</span>
+            </div>
+
+            <!-- Limitation Banner -->
+            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+              <div style="font-weight: 700; color: #1E40AF; font-size: 13px; margin-bottom: 4px;">
+                Filing Deadline: Section 142(1)(b) Negotiable Instruments Act, 1881
+              </div>
+              <div style="font-size: 13px; color: #2563EB;">
+                Statutory complaint filing deadline: <strong>30 days</strong> from expiration of 15-day notice period.
+                <strong>Current countdown: 21 days remaining</strong> before limitation expiry.
+              </div>
+            </div>
+
+            <div class="grid-2col" style="margin-bottom: 16px;">
+              <!-- Next Actions -->
+              <div>
+                <h4 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
+                  Prioritized Next Actions
+                </h4>
+                <div id="nextActionsContainer">
+                  <div class="action-card high-priority">
+                    <div>
+                      <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Procure India Post Delivery Tracking Certificate</div>
+                      <div style="font-size: 12px; color: #64748B;">Establish date of service to fix limitation period start date</div>
+                    </div>
+                    <span class="badge badge-amber">Urgent</span>
+                  </div>
+                  <div class="action-card">
+                    <div>
+                      <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Prepare Section 142 Criminal Complaint Draft</div>
+                      <div style="font-size: 12px; color: #64748B;">Draft complaint for filing before JMFC Court Bengaluru</div>
+                    </div>
+                    <span class="badge badge-navy">Procedural</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Interactive Procedural Tasks -->
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                  <h4 style="font-size: 14px; font-weight: 700; color: #0B192C;">
+                    Procedural Tasks
+                  </h4>
+                  <button class="btn btn-secondary btn-sm" onclick="window.app.promptAddTask()">+ Add Task</button>
+                </div>
+                <div id="taskListContainer">
+                  <div class="task-item">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <input type="checkbox" class="task-checkbox" checked onchange="window.app.toggleTask('t1', this)">
+                      <span>Gather original cheque and bank memo</span>
+                    </div>
+                    <span class="badge badge-emerald">Done</span>
+                  </div>
+                  <div class="task-item">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('t2', this)">
+                      <span>Download India Post consignment tracking pod</span>
+                    </div>
+                    <span class="badge badge-amber">Pending</span>
+                  </div>
+                  <div class="task-item">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <input type="checkbox" class="task-checkbox" onchange="window.app.toggleTask('t3', this)">
+                      <span>Review complaint draft with assigned advocate</span>
+                    </div>
+                    <span class="badge badge-navy">Scheduled</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lawyer Instructions & Signing -->
+            <div style="border-top: 1px solid #E2E8F0; padding-top: 14px;">
+              <h4 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 8px;">
+                Lawyer Instructions
+              </h4>
+              <div class="action-card" id="instructionItem-1">
+                <div>
+                  <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Instruction: Formal Verification of Complaint Affidavit</div>
+                  <div style="font-size: 12px; color: #64748B;">From Adv. Rajeshwari Hegde: "Please affirm the stated factual dates of cheque deposit and speed post notice issuance."</div>
+                </div>
+                <button class="btn btn-primary btn-sm" id="signInstructionBtn" onclick="window.app.openSignInstructionModal('ins-101')" data-i18n="sign_instruction_btn">
+                  Confirm these dates are correct
+                </button>
+              </div>
+              <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+                <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.closeMatter()">
+                  Close Matter Workspace
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <!-- Verified Advocate Directory (BCI Rule 36 Strict) -->
-      <div class="card">
+      <div class="card" id="advocateDirectorySection">
         <div class="card-header">
           <div>
-            <h2 class="card-title" data-i18n="advocate_dir_title">Verified Advocate Directory (BCI Rule 36)</h2>
+            <h2 class="card-title" data-i18n="advocate_dir_title">Find an advocate</h2>
             <div class="card-subtitle" data-i18n="advocate_dir_subtitle">
-              Factual, unranked directory of enrolled advocates. Zero star ratings, zero sponsored ranks, zero commercial solicitation.
+              Choose an advocate based on practice area, language, availability and consultation format.
             </div>
           </div>
           <span class="badge badge-navy">BCI Rule 36 Compliant</span>
         </div>
 
-        <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-          <select class="form-select" id="advocateCourtFilter" style="max-width: 320px;" aria-label="Filter by Court Forum">
-            <option value="" data-i18n="filter_court">All Court Complexes</option>
-            <option value="High Court">High Court of Karnataka</option>
-            <option value="City Civil Court">City Civil Court, Bengaluru</option>
-            <option value="Consumer">Consumer Commissions</option>
-          </select>
+        <!-- Practical Client-Facing Filters (BCI Rule 36 Unranked) -->
+        <div class="advocate-filter-bar">
+          <div class="advocate-filter-controls">
+            <select class="form-select advocate-filter-select" id="advocatePracticeFilter" aria-label="Filter by Practice Area">
+              <option value="" data-i18n="filter_practice">All Practice Areas</option>
+              <option value="CHEQUE_DISHONOUR">Cheque Dishonour (NI Act)</option>
+              <option value="CIVIL_LITIGATION">Civil Litigation</option>
+              <option value="COMMERCIAL_DISPUTES">Commercial Disputes</option>
+              <option value="TENANCY_DISPUTES">Tenancy Disputes</option>
+              <option value="PROPERTY_LAW">Property Law</option>
+              <option value="CONSUMER_COMPLAINTS">Consumer Complaints</option>
+            </select>
+            <select class="form-select advocate-filter-select" id="advocateLanguageFilter" aria-label="Filter by Language">
+              <option value="" data-i18n="filter_language">All Languages</option>
+              <option value="English">English</option>
+              <option value="Kannada">Kannada</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Marathi">Marathi</option>
+            </select>
+            <select class="form-select advocate-filter-select" id="advocateAvailabilityFilter" aria-label="Filter by Availability">
+              <option value="" data-i18n="filter_availability">All Availability</option>
+              <option value="tomorrow">Available tomorrow</option>
+              <option value="week">Available this week</option>
+            </select>
+            <select class="form-select advocate-filter-select" id="advocateModeFilter" aria-label="Filter by Consultation Format">
+              <option value="" data-i18n="filter_mode">All Consultation Formats</option>
+              <option value="In-Person">In-Person Chamber</option>
+              <option value="Video">Virtual Video</option>
+            </select>
+            <select class="form-select advocate-filter-select" id="advocateCourtFilter" aria-label="Filter by Court Forum">
+              <option value="" data-i18n="filter_court">All Court Complexes</option>
+              <option value="High Court">High Court of Karnataka</option>
+              <option value="City Civil Court">City Civil Court, Bengaluru</option>
+              <option value="Consumer">Consumer Commissions</option>
+            </select>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="clearAdvocateFiltersBtn" onclick="window.app.clearAdvocateFilters()" data-i18n="clear_filters_btn">
+            Clear filters
+          </button>
         </div>
 
         <div class="advocate-list" id="advocateDirectoryList"></div>
@@ -416,93 +1298,290 @@
     <!-- 2. ADVOCATE VIEW PANEL                     -->
     <!-- ========================================== -->
     <section class="view-panel" id="view-advocate">
-      <div class="card">
+      <!-- Unverified Advocate Pending Card (shown when verification_status === 'PENDING') -->
+      <div class="card advocate-pending-card" id="advocatePendingContainer" style="display: none;">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Advocate Workspace • Bar Council Verified</h2>
-            <div class="card-subtitle">Active Matters Queue, Case Solver Analysis & Statutory Ingredients Matrix</div>
+            <h2 class="card-title" data-i18n="advocate_pending_title">Application Submitted • Verification Pending</h2>
+            <div class="card-subtitle" data-i18n="advocate_pending_banner">Your advocate profile is currently pending verification with the Karnataka State Bar Council (KSBC) / Registry.</div>
           </div>
-          <span class="badge badge-emerald">KSBC Enrolment Active</span>
+          <span class="badge badge-amber" id="pendingAdvocateStatusBadge">PENDING VERIFICATION</span>
         </div>
 
-        <!-- Case Solver Pipeline Card -->
-        <div style="margin-bottom: 24px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3 style="font-size: 15px; font-weight: 700; color: #0B192C;" data-i18n="casesolver_title">
-              Case Solver Reasoning Pipeline
-            </h3>
-            <button class="btn btn-emerald btn-sm" id="runSolverBtn" onclick="window.caseSolver.runAnalysis()" data-i18n="run_solver_btn">
-              Execute 6-Stage Reasoning Pipeline
-            </button>
+        <div class="pending-notice-box">
+          <div class="pending-icon-wrap">⏳</div>
+          <div class="pending-notice-content">
+            <h4 class="pending-notice-title">Practitioner Workspace Access Restricted</h4>
+            <p class="pending-notice-desc" data-i18n="advocate_pending_reason">
+              Under Bar Council of India Rule 36 and platform regulations, privileged practitioner features (matter brief review, filing queue, evidence requests) are restricted until Bar enrolment verification is complete.
+            </p>
+            <p class="pending-notice-sub">
+              Your application has been received by platform compliance. Once an administrator confirms your credentials against the official Bar roll, your account will be granted full access.
+            </p>
           </div>
-
-          <div id="pipelineStageList"></div>
         </div>
 
-        <!-- Solver Results Box -->
-        <div id="solverResultsCard" style="display: none; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 20px; margin-top: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="font-weight: 700; font-size: 16px; color: #0B192C;">
-              Case Brief Dossier: Section 138 Negotiable Instruments Act
+        <div class="pending-details-section">
+          <h3 class="pending-section-heading">Submitted Practitioner Profile</h3>
+          <div class="pending-grid">
+            <div class="pending-item">
+              <span class="pending-label" data-i18n="full_name_label">Full Name</span>
+              <strong class="pending-val" id="pendingAdvFullName">Advocate</strong>
             </div>
-            <span class="badge badge-emerald">10-Point Gatekeeper Cleared</span>
-          </div>
-
-          <div style="margin: 16px 0; font-size: 13px;">
-            <strong>Mandatory Statutory Ingredients Status:</strong>
-            <ul style="margin: 8px 0 0 20px; color: #334155; line-height: 1.6;">
-              <li>✓ <strong>Ingredient 1 (Drawing of Cheque):</strong> Cheque issued for discharge of debt — <span class="badge badge-emerald">SATISFIED</span></li>
-              <li>✓ <strong>Ingredient 2 (Presentation within Validity):</strong> Presented within 3 months — <span class="badge badge-emerald">SATISFIED</span></li>
-              <li>✓ <strong>Ingredient 3 (Dishonour by Bank):</strong> Bank return memo stating 'Funds Insufficient' — <span class="badge badge-emerald">SATISFIED</span></li>
-              <li>✓ <strong>Ingredient 4 (Statutory Demand Notice):</strong> Speed post demand issued within 30 days — <span class="badge badge-emerald">SATISFIED</span></li>
-              <li>⚠️ <strong>Ingredient 5 (Failure to Pay in 15 Days):</strong> India Post delivery tracking confirmation — <span class="badge badge-amber">PENDING PROOF</span></li>
-            </ul>
-          </div>
-
-          <!-- Limitation Act 1963 Section -->
-          <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 12px; border-radius: 6px; font-size: 13px; color: #1E40AF;">
-            <strong>Limitation Act 1963 Status:</strong> Cause of action commences on Day 16 following notice receipt. Statutory complaint filing window: <strong>30 Days</strong> (Section 142(1)(b) NI Act). <strong>Current Status: WITHIN LIMITATION (21 Days Remaining).</strong>
-          </div>
-
-          <!-- UPL Disclaimer -->
-          <div class="cert-disclaimer" style="margin-top: 14px;" data-i18n="upl_disclaimer">
-            Notice: This analysis is an evidence-grounded structural brief and does not constitute formal legal advice. State Bar Council advocate review is mandatory.
+            <div class="pending-item">
+              <span class="pending-label" data-i18n="bar_enrolment_no_label">Bar Enrolment Number</span>
+              <strong class="pending-val" id="pendingAdvBarNo">—</strong>
+            </div>
+            <div class="pending-item">
+              <span class="pending-label" data-i18n="bar_state_label">Bar State</span>
+              <span class="pending-val" id="pendingAdvBarState">Karnataka</span>
+            </div>
+            <div class="pending-item">
+              <span class="pending-label" data-i18n="enrolment_year_label">Enrolment Year</span>
+              <span class="pending-val" id="pendingAdvYear">—</span>
+            </div>
+            <div class="pending-item">
+              <span class="pending-label" data-i18n="primary_court_label">Primary Court Forum</span>
+              <span class="pending-val" id="pendingAdvPrimaryCourt">—</span>
+            </div>
+            <div class="pending-item">
+              <span class="pending-label" data-i18n="email_label">Email Address</span>
+              <span class="pending-val" id="pendingAdvEmail">—</span>
+            </div>
           </div>
         </div>
 
-        <!-- Advocate Formal Dossier Review & Adoption -->
-        <div class="card" id="advocateReviewCard" style="margin-top: 16px; border: 1px solid #CBD5E1;">
+        <div class="pending-verification-stepper">
+          <div class="stepper-step completed">
+            <div class="step-circle">✓</div>
+            <div class="step-label">Application Submitted</div>
+          </div>
+          <div class="stepper-line active"></div>
+          <div class="stepper-step in-progress">
+            <div class="step-circle">2</div>
+            <div class="step-label">Bar Roll Cross-Check</div>
+          </div>
+          <div class="stepper-line"></div>
+          <div class="stepper-step pending">
+            <div class="step-circle">3</div>
+            <div class="step-label">Full Workspace Activation</div>
+          </div>
+        </div>
+
+        <div class="pending-actions-row">
+          <button type="button" class="btn btn-secondary" onclick="window.app.handleLogout()" data-i18n="sign_out">
+            Sign Out
+          </button>
+          <button type="button" class="btn btn-primary" onclick="window.app.contactSupport()">
+            Contact Bar Council Desk
+          </button>
+        </div>
+      </div>
+
+      <!-- Verified Advocate Container (shown when VERIFIED or in demo mode) -->
+      <div id="advocateVerifiedContainer">
+        <div class="card">
           <div class="card-header">
             <div>
-              <h3 style="font-size: 15px; font-weight: 700; color: #0B192C;">
-                Advocate Formal Adoption & Professional Review
-              </h3>
-              <div class="card-subtitle">
-                Under Bar Council standards, AI analysis is advisory. The advocate retains sole professional responsibility and must formally review and adopt the brief.
+              <h2 class="card-title" data-i18n="advocate_workspace_title">Advocate Workspace</h2>
+              <div class="card-subtitle" data-i18n="advocate_workspace_subtitle">Matters requiring your attention</div>
+            </div>
+            <span class="badge badge-emerald" id="verifiedAdvocateHeaderBadge">Adv. Rajeshwari Hegde • KAR/1420/2012 • KSBC Verified</span>
+          </div>
+
+        <!-- 1. MATTER QUEUE FIRST (TODAY • Matters needing action) -->
+        <div class="advocate-queue-section">
+          <div class="advocate-queue-header">
+            <div>
+              <div class="advocate-queue-kicker" data-i18n="queue_today_kicker">TODAY • Matters needing action</div>
+              <div class="advocate-queue-sub" data-i18n="queue_today_subtitle">Priority queue of active matters, procedural deadlines, and incoming client requests.</div>
+            </div>
+            <span class="badge badge-navy">3 Matters in Queue</span>
+          </div>
+
+          <div class="advocate-queue-list" id="advocateQueueList">
+            <!-- Matter 1: Urgent NI Act 138 -->
+            <div class="advocate-queue-card" data-queue-matter="LC-BLR-2026-0042">
+              <div class="queue-card-top">
+                <div class="queue-card-meta">
+                  <span class="queue-ref">LC-BLR-2026-0042</span>
+                  <span class="queue-client">Client: A. K. Sharma</span>
+                  <span class="badge badge-amber matter-queue-badge">Statutory Notice Expiry</span>
+                </div>
+                <div class="queue-deadline-tag urgent">
+                  <span class="deadline-icon">⏱</span>
+                  <span><strong>21 days</strong> left for filing (Sec 142 NI Act)</span>
+                </div>
+              </div>
+              <div class="queue-card-body">
+                <div class="queue-matter-title">Dishonour of Cheque (₹3,50,000) • Section 138 NI Act</div>
+                <div class="queue-action-needed">
+                  <strong>Action needed:</strong> India Post tracking confirmation pending; review AI case brief and verify limitation.
+                </div>
+              </div>
+              <div class="queue-card-actions">
+                <button class="btn btn-primary btn-sm" onclick="window.app.advocateJumpToBrief('LC-BLR-2026-0042')" data-i18n="review_ai_brief_btn">
+                  Review AI brief
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="window.app.openCreateEvidenceRequestModal()" data-i18n="request_missing_doc_btn">
+                  Request missing document
+                </button>
               </div>
             </div>
-            <span class="badge badge-navy" id="advocateReviewStatusBadge">Review Pending</span>
-          </div>
 
-          <div class="form-group">
-            <label class="form-label" for="advocateReviewNotes">Advocate Supervisory Notes / Amendments</label>
-            <textarea class="form-textarea" id="advocateReviewNotes" style="min-height: 70px;" placeholder="Add factual amendments, legal strategy annotations, or procedural observations..."></textarea>
-          </div>
+            <!-- Matter 2: Summary Suit -->
+            <div class="advocate-queue-card" data-queue-matter="LC-BLR-2026-0039">
+              <div class="queue-card-top">
+                <div class="queue-card-meta">
+                  <span class="queue-ref">LC-BLR-2026-0039</span>
+                  <span class="queue-client">Client: Priya Ramaswamy</span>
+                  <span class="badge badge-navy matter-queue-badge">Consultation Scheduled</span>
+                </div>
+                <div class="queue-deadline-tag">
+                  <span class="deadline-icon">📅</span>
+                  <span><strong>Tomorrow</strong> 11:00 AM (Video Conference)</span>
+                </div>
+              </div>
+              <div class="queue-card-body">
+                <div class="queue-matter-title">Summary Suit for Debt Recovery (Order 37 CPC) • Commercial Division</div>
+                <div class="queue-action-needed">
+                  <strong>Action needed:</strong> Client has booked consultation; confirm appointment and review commercial invoices.
+                </div>
+              </div>
+              <div class="queue-card-actions">
+                <button class="btn btn-primary btn-sm queue-action-btn" onclick="window.app.confirmConsultation('LC-BLR-2026-0039')" data-i18n="confirm_consultation_btn">
+                  Confirm consultation
+                </button>
+              </div>
+            </div>
 
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button class="btn btn-emerald" id="approveDossierBtn" onclick="window.app.submitDossierReview('APPROVED')">
-              ✓ Adopt & Approve Dossier
-            </button>
-            <button class="btn btn-primary" id="modifyDossierBtn" onclick="window.app.submitDossierReview('MODIFIED')">
-              ✎ Approve with Modifications
-            </button>
-            <button class="btn btn-secondary" style="color: #DC2626;" id="rejectDossierBtn" onclick="window.app.submitDossierReview('REJECTED')">
-              ✕ Reject Dossier
-            </button>
+            <!-- Matter 3: Arbitration -->
+            <div class="advocate-queue-card" data-queue-matter="LC-BLR-2026-0035">
+              <div class="queue-card-top">
+                <div class="queue-card-meta">
+                  <span class="queue-ref">LC-BLR-2026-0035</span>
+                  <span class="queue-client">Client: Karnataka Small Industries Consortium</span>
+                  <span class="badge badge-sandstone matter-queue-badge">Awaiting Documents</span>
+                </div>
+                <div class="queue-deadline-tag">
+                  <span class="deadline-icon">⏱</span>
+                  <span><strong>45 days</strong> remaining for Section 11 Petition</span>
+                </div>
+              </div>
+              <div class="queue-card-body">
+                <div class="queue-matter-title">Arbitration Section 11 Petition • Commercial Dispute</div>
+                <div class="queue-action-needed">
+                  <strong>Action needed:</strong> Follow up on signed partnership deed copy before drafting high court petition.
+                </div>
+              </div>
+              <div class="queue-card-actions">
+                <button class="btn btn-secondary btn-sm" onclick="window.app.remindClientEvidence()" data-i18n="send_reminder_btn">
+                  Send reminder
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Evidence Requests Management -->
+        <!-- 2. AI-ASSISTED CASE BRIEF (COLLAPSIBLE ACCORDION) -->
+        <details class="advocate-accordion-card" id="advocateAiBriefDetails" open>
+          <summary class="advocate-accordion-summary">
+            <div class="accordion-summary-content">
+              <span class="accordion-icon">▾</span>
+              <div>
+                <h3 class="advocate-brief-heading" data-i18n="ai_case_brief_title">AI-assisted case brief</h3>
+                <div class="advocate-brief-sub">Matter LC-BLR-2026-0042 • Section 138 NI Act • Statutory Ingredients & Limitation Analysis</div>
+              </div>
+            </div>
+            <span class="badge badge-navy">Matter LC-BLR-2026-0042</span>
+          </summary>
+
+          <div class="advocate-accordion-body">
+            <!-- Advisory Banner -->
+            <div class="cert-disclaimer" style="margin-bottom: 16px; background: #F1F5F9; border-left: 3px solid #1E3E62; padding: 12px 16px; font-size: 13px; color: #334155;">
+              <strong data-i18n="advocate_ai_advisory">AI analysis is advisory. Verify important information before relying on it.</strong>
+            </div>
+
+            <!-- Case Solver Pipeline Card -->
+            <div style="margin-bottom: 24px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                <h4 style="font-size: 15px; font-weight: 700; color: #0B192C; margin: 0;" data-i18n="casesolver_title">
+                  Case Solver Reasoning Pipeline
+                </h4>
+                <button class="btn btn-emerald btn-sm" id="runSolverBtn" onclick="window.caseSolver.runAnalysis()" data-i18n="run_solver_btn">
+                  Execute 6-Stage Reasoning Pipeline
+                </button>
+              </div>
+
+              <div id="pipelineStageList"></div>
+            </div>
+
+            <!-- Solver Results Box -->
+            <div id="solverResultsCard" style="display: none; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 20px; margin-top: 16px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <div style="font-weight: 700; font-size: 16px; color: #0B192C;">
+                  Case Brief Dossier: Section 138 Negotiable Instruments Act
+                </div>
+                <span class="badge badge-emerald">10-Point Gatekeeper Cleared</span>
+              </div>
+
+              <div style="margin: 16px 0; font-size: 13px;">
+                <strong>Mandatory Statutory Ingredients Status:</strong>
+                <ul style="margin: 8px 0 0 20px; color: #334155; line-height: 1.6;">
+                  <li>✓ <strong>Ingredient 1 (Drawing of Cheque):</strong> Cheque issued for discharge of debt — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>✓ <strong>Ingredient 2 (Presentation within Validity):</strong> Presented within 3 months — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>✓ <strong>Ingredient 3 (Dishonour by Bank):</strong> Bank return memo stating 'Funds Insufficient' — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>✓ <strong>Ingredient 4 (Statutory Demand Notice):</strong> Speed post demand issued within 30 days — <span class="badge badge-emerald">SATISFIED</span></li>
+                  <li>⚠️ <strong>Ingredient 5 (Failure to Pay in 15 Days):</strong> India Post delivery tracking confirmation — <span class="badge badge-amber">PENDING PROOF</span></li>
+                </ul>
+              </div>
+
+              <!-- Limitation Act 1963 Section -->
+              <div style="background: #EFF6FF; border: 1px solid #BFDBFE; padding: 12px; border-radius: 6px; font-size: 13px; color: #1E40AF;">
+                <strong>Limitation Act 1963 Status:</strong> Cause of action commences on Day 16 following notice receipt. Statutory complaint filing window: <strong>30 Days</strong> (Section 142(1)(b) NI Act). <strong>Current Status: WITHIN LIMITATION (21 Days Remaining).</strong>
+              </div>
+
+              <!-- UPL Disclaimer -->
+              <div class="cert-disclaimer" style="margin-top: 14px;" data-i18n="upl_disclaimer">
+                Notice: This analysis is an evidence-grounded structural brief and does not constitute formal legal advice. State Bar Council advocate review is mandatory.
+              </div>
+            </div>
+
+            <!-- Advocate Formal Dossier Review & Adoption -->
+            <div class="card" id="advocateReviewCard" style="margin-top: 16px; border: 1px solid #CBD5E1;">
+              <div class="card-header">
+                <div>
+                  <h3 style="font-size: 15px; font-weight: 700; color: #0B192C;">
+                    Advocate Formal Adoption & Professional Review
+                  </h3>
+                  <div class="card-subtitle">
+                    Under Bar Council standards, AI analysis is advisory. The advocate retains sole professional responsibility and must formally review and adopt the brief.
+                  </div>
+                </div>
+                <span class="badge badge-navy" id="advocateReviewStatusBadge">Review Pending</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="advocateReviewNotes">Advocate Supervisory Notes / Amendments</label>
+                <textarea class="form-textarea" id="advocateReviewNotes" style="min-height: 70px;" placeholder="Add factual amendments, legal strategy annotations, or procedural observations..."></textarea>
+              </div>
+
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn btn-emerald" id="approveDossierBtn" onclick="window.app.submitDossierReview('APPROVED')" data-i18n="adopt_approve_btn">
+                  ✓ Adopt & Approve Dossier
+                </button>
+                <button class="btn btn-primary" id="modifyDossierBtn" onclick="window.app.submitDossierReview('MODIFIED')" data-i18n="modify_approve_btn">
+                  ✎ Approve with Modifications
+                </button>
+                <button class="btn btn-secondary" style="color: #DC2626;" id="rejectDossierBtn" onclick="window.app.submitDossierReview('REJECTED')" data-i18n="reject_dossier_btn">
+                  ✕ Reject Dossier
+                </button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- 3. Client Evidence Requests Management -->
         <div class="card" id="evidenceRequestsCard" style="margin-top: 16px; border: 1px solid #CBD5E1;">
           <div class="card-header">
             <div>
@@ -516,26 +1595,29 @@
             <button class="btn btn-primary btn-sm" onclick="window.app.openCreateEvidenceRequestModal()">+ Request Document</button>
           </div>
 
-          <table class="vault-doc-table">
-            <thead>
-              <tr>
-                <th>Document Requested</th>
-                <th>Statutory Rationale</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="evidenceRequestsBody">
-              <tr>
-                <td><strong>Postal Consignment Tracking Certificate</strong></td>
-                <td>Prove notice delivery date for Section 142 NI Act limitation</td>
-                <td><span class="badge badge-amber">Pending Client Upload</span></td>
-                <td><button class="btn btn-secondary btn-sm" onclick="window.app.remindClientEvidence()">Send Reminder</button></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive">
+            <table class="vault-doc-table">
+              <thead>
+                <tr>
+                  <th>Document Requested</th>
+                  <th>Statutory Rationale</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="evidenceRequestsBody">
+                <tr>
+                  <td><strong>Postal Consignment Tracking Certificate</strong></td>
+                  <td>Prove notice delivery date for Section 142 NI Act limitation</td>
+                  <td><span class="badge badge-amber">Pending Client Upload</span></td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="window.app.remindClientEvidence()" data-i18n="send_reminder_btn">Send Reminder</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+      </div> <!-- /#advocateVerifiedContainer -->
     </section>
 
     <!-- ========================================== -->
@@ -621,54 +1703,56 @@
             <span class="badge badge-emerald">5 Official Sources Active</span>
           </div>
 
-          <table class="vault-doc-table" style="margin-bottom: 14px;">
-            <thead>
-              <tr>
-                <th>Source Code</th>
-                <th>Repository Name</th>
-                <th>Official Domain</th>
-                <th>Authority Level</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>IN-INDIACODE</code></td>
-                <td>India Code Legislative Repository</td>
-                <td><code>indiacode.nic.in</code></td>
-                <td>Primary Statute</td>
-                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-INDIACODE')">Sync</button></td>
-              </tr>
-              <tr>
-                <td><code>IN-SC-ESCR</code></td>
-                <td>Supreme Court e-SCR Reports</td>
-                <td><code>main.sci.gov.in</code></td>
-                <td>Apex Judicial Precedent</td>
-                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-SC-ESCR')">Sync</button></td>
-              </tr>
-              <tr>
-                <td><code>IN-KAR-HC</code></td>
-                <td>High Court of Karnataka Judgments</td>
-                <td><code>karnatakahi.courtnic.in</code></td>
-                <td>State High Court Precedent</td>
-                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-KAR-HC')">Sync</button></td>
-              </tr>
-              <tr>
-                <td><code>IN-ECOURTS</code></td>
-                <td>eCourts Case Status & CNR Services</td>
-                <td><code>services.ecourts.gov.in</code></td>
-                <td>Subordinate Judiciary</td>
-                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-ECOURTS')">Sync</button></td>
-              </tr>
-              <tr>
-                <td><code>IN-EGAZETTE</code></td>
-                <td>Official Gazette of India</td>
-                <td><code>egazette.gov.in</code></td>
-                <td>Enactment & Commencement</td>
-                <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-EGAZETTE')">Sync</button></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive">
+            <table class="vault-doc-table" style="margin-bottom: 14px;">
+              <thead>
+                <tr>
+                  <th>Source Code</th>
+                  <th>Repository Name</th>
+                  <th>Official Domain</th>
+                  <th>Authority Level</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>IN-INDIACODE</code></td>
+                  <td>India Code Legislative Repository</td>
+                  <td><code>indiacode.nic.in</code></td>
+                  <td>Primary Statute</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-INDIACODE')">Sync</button></td>
+                </tr>
+                <tr>
+                  <td><code>IN-SC-ESCR</code></td>
+                  <td>Supreme Court e-SCR Reports</td>
+                  <td><code>main.sci.gov.in</code></td>
+                  <td>Apex Judicial Precedent</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-SC-ESCR')">Sync</button></td>
+                </tr>
+                <tr>
+                  <td><code>IN-KAR-HC</code></td>
+                  <td>High Court of Karnataka Judgments</td>
+                  <td><code>karnatakahi.courtnic.in</code></td>
+                  <td>State High Court Precedent</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-KAR-HC')">Sync</button></td>
+                </tr>
+                <tr>
+                  <td><code>IN-ECOURTS</code></td>
+                  <td>eCourts Case Status & CNR Services</td>
+                  <td><code>services.ecourts.gov.in</code></td>
+                  <td>Subordinate Judiciary</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-ECOURTS')">Sync</button></td>
+                </tr>
+                <tr>
+                  <td><code>IN-EGAZETTE</code></td>
+                  <td>Official Gazette of India</td>
+                  <td><code>egazette.gov.in</code></td>
+                  <td>Enactment & Commencement</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="window.app.syncOfficialSource('IN-EGAZETTE')">Sync</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <!-- Currency Checker -->
           <div style="border-top: 1px solid #CBD5E1; padding-top: 12px;">
@@ -697,43 +1781,45 @@
             <span class="badge badge-navy">Rule 36 Compliance Gate</span>
           </div>
 
-          <table class="vault-doc-table">
-            <thead>
-              <tr>
-                <th>Advocate Name</th>
-                <th>Bar Enrolment No</th>
-                <th>Enrolment State</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="advocateVerificationBody">
-              <tr>
-                <td><strong>Adv. Rajeshwari Hegde</strong></td>
-                <td>KAR/1420/2012</td>
-                <td>Karnataka</td>
-                <td><span class="badge badge-emerald">VERIFIED</span></td>
-                <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
-              </tr>
-              <tr>
-                <td><strong>Adv. Venkatesh Prasad</strong></td>
-                <td>KAR/0984/2015</td>
-                <td>Karnataka</td>
-                <td><span class="badge badge-emerald">VERIFIED</span></td>
-                <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
-              </tr>
-              <tr id="pendingAdvRow">
-                <td><strong>Adv. Suresh Kumar</strong></td>
-                <td>KAR/3104/2021</td>
-                <td>Karnataka</td>
-                <td><span class="badge badge-amber" id="pendingAdvStatus">PENDING_REVIEW</span></td>
-                <td>
-                  <button class="btn btn-emerald btn-sm" onclick="window.app.verifyAdvocate('adv-pending-1', 'VERIFIED')">Approve</button>
-                  <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.verifyAdvocate('adv-pending-1', 'REJECTED')">Reject</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive">
+            <table class="vault-doc-table">
+              <thead>
+                <tr>
+                  <th>Advocate Name</th>
+                  <th>Bar Enrolment No</th>
+                  <th>Enrolment State</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="advocateVerificationBody">
+                <tr>
+                  <td><strong>Adv. Rajeshwari Hegde</strong></td>
+                  <td>KAR/1420/2012</td>
+                  <td>Karnataka</td>
+                  <td><span class="badge badge-emerald">VERIFIED</span></td>
+                  <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Adv. Venkatesh Prasad</strong></td>
+                  <td>KAR/0984/2015</td>
+                  <td>Karnataka</td>
+                  <td><span class="badge badge-emerald">VERIFIED</span></td>
+                  <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
+                </tr>
+                <tr id="pendingAdvRow">
+                  <td><strong>Adv. Suresh Kumar</strong></td>
+                  <td>KAR/3104/2021</td>
+                  <td>Karnataka</td>
+                  <td><span class="badge badge-amber" id="pendingAdvStatus">PENDING_REVIEW</span></td>
+                  <td>
+                    <button class="btn btn-emerald btn-sm" onclick="window.app.verifyAdvocate('adv-pending-1', 'VERIFIED')">Approve</button>
+                    <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.verifyAdvocate('adv-pending-1', 'REJECTED')">Reject</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- DPDP 2023 Privacy Rights & DPO Redressal -->
@@ -750,53 +1836,57 @@
             <span class="badge badge-emerald">DPDP Ready</span>
           </div>
 
-          <table class="vault-doc-table">
-            <thead>
-              <tr>
-                <th>Request ID</th>
-                <th>Request Type</th>
-                <th>Data Principal</th>
-                <th>Status</th>
-                <th>DPO Action</th>
-              </tr>
-            </thead>
-            <tbody id="privacyRequestsBody">
-              <tr>
-                <td><code>REQ-DPDP-101</code></td>
-                <td>RIGHT_TO_DATA_PORTABILITY</td>
-                <td>litigant@legalconnect.in</td>
-                <td><span class="badge badge-emerald">FULFILLED</span></td>
-                <td><span style="font-size: 12px; color: #059669;">Export Dispatched</span></td>
-              </tr>
-              <tr id="pendingPrivacyRow">
-                <td><code>REQ-DPDP-102</code></td>
-                <td>RIGHT_TO_CORRECTION</td>
-                <td>seeker.kannada@legalconnect.in</td>
-                <td><span class="badge badge-amber" id="pendingPrivacyStatus">PENDING_DPO_REVIEW</span></td>
-                <td>
-                  <button class="btn btn-primary btn-sm" onclick="window.app.resolvePrivacyReq('REQ-DPDP-102')">Fulfill Request</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive">
+            <table class="vault-doc-table">
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Request Type</th>
+                  <th>Data Principal</th>
+                  <th>Status</th>
+                  <th>DPO Action</th>
+                </tr>
+              </thead>
+              <tbody id="privacyRequestsBody">
+                <tr>
+                  <td><code>REQ-DPDP-101</code></td>
+                  <td>RIGHT_TO_DATA_PORTABILITY</td>
+                  <td>litigant@legalconnect.in</td>
+                  <td><span class="badge badge-emerald">FULFILLED</span></td>
+                  <td><span style="font-size: 12px; color: #059669;">Export Dispatched</span></td>
+                </tr>
+                <tr id="pendingPrivacyRow">
+                  <td><code>REQ-DPDP-102</code></td>
+                  <td>RIGHT_TO_CORRECTION</td>
+                  <td>seeker.kannada@legalconnect.in</td>
+                  <td><span class="badge badge-amber" id="pendingPrivacyStatus">PENDING_DPO_REVIEW</span></td>
+                  <td>
+                    <button class="btn btn-primary btn-sm" onclick="window.app.resolvePrivacyReq('REQ-DPDP-102')">Fulfill Request</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <h3 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 10px;">
           Cryptographic Audit Ledger (SHA-256 Chained Sequence)
         </h3>
 
-        <table class="vault-doc-table">
-          <thead>
-            <tr>
-              <th>Seq #</th>
-              <th>Action Type</th>
-              <th>Entity Affected</th>
-              <th>State Hash Digest (SHA-256)</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="auditLedgerBody"></tbody>
-        </table>
+        <div class="table-responsive">
+          <table class="vault-doc-table">
+            <thead>
+              <tr>
+                <th>Seq #</th>
+                <th>Action Type</th>
+                <th>Entity Affected</th>
+                <th>State Hash Digest (SHA-256)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="auditLedgerBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -808,12 +1898,15 @@
 
   <!-- Draft BSA Section 63 Schedule Part A/B Modal -->
   <div class="modal-overlay" id="bsaCertModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bsaCertModalTitle">
       <div class="modal-header">
-        <h3 class="modal-title">Draft BSA 2023 Section 63 Schedule Part A/B Certificate</h3>
-        <button class="modal-close" onclick="window.evidenceVault.closeBSAModal()">&times;</button>
+        <h3 class="modal-title" id="bsaCertModalTitle" data-i18n="bsa_cert_title">Court-ready certificate (draft) — Section 63 BSA</h3>
+        <button class="modal-close" onclick="window.evidenceVault.closeBSAModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
       </div>
       <div class="modal-body">
+        <div class="cert-supporting-notice" style="background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid var(--color-gold); border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: #334155; line-height: 1.5;" data-i18n="bsa_cert_explainer">
+          This is a draft document intended to assist with electronic-record documentation. An advocate should review it before use in court.
+        </div>
         <div class="cert-preview-box">
           <div class="cert-header">
             <h2 style="font-size: 16px; font-weight: 800; margin-bottom: 4px;">CERTIFICATE UNDER SECTION 63 OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023</h2>
@@ -853,7 +1946,7 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.evidenceVault.closeBSAModal()">Close</button>
+        <button class="btn btn-secondary" onclick="window.evidenceVault.closeBSAModal()" data-i18n="close_btn">Close</button>
         <button class="btn btn-primary" onclick="window.print()">Download / Print Certificate</button>
       </div>
     </div>
@@ -861,10 +1954,10 @@
 
   <!-- Transparent UPI Tech Fee Modal -->
   <div class="modal-overlay" id="paymentModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
       <div class="modal-header">
-        <h3 class="modal-title" data-i18n="tech_fee_title">Platform Technology Fee Checkout</h3>
-        <button class="modal-close" onclick="window.app.closePaymentModal()">&times;</button>
+        <h3 class="modal-title" id="paymentModalTitle" data-i18n="tech_fee_title">Platform Technology Fee Checkout</h3>
+        <button class="modal-close" onclick="window.app.closePaymentModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
       </div>
       <div class="modal-body">
         <p style="font-size: 13px; color: #475569;" data-i18n="tech_fee_desc">
@@ -895,15 +1988,15 @@
               <rect x="10" y="10" width="25" height="25" fill="#0B192C"/>
               <rect x="14" y="14" width="17" height="17" fill="#FFFFFF"/>
               <rect x="18" y="18" width="9" height="9" fill="#0B192C"/>
-              
+
               <rect x="65" y="10" width="25" height="25" fill="#0B192C"/>
               <rect x="69" y="14" width="17" height="17" fill="#FFFFFF"/>
               <rect x="73" y="18" width="9" height="9" fill="#0B192C"/>
-              
+
               <rect x="10" y="65" width="25" height="25" fill="#0B192C"/>
               <rect x="14" y="69" width="17" height="17" fill="#FFFFFF"/>
               <rect x="18" y="73" width="9" height="9" fill="#0B192C"/>
-              
+
               <rect x="42" y="42" width="16" height="16" fill="#D4AF37"/>
               <rect x="45" y="15" width="10" height="10" fill="#0B192C"/>
               <rect x="45" y="75" width="10" height="10" fill="#0B192C"/>
@@ -914,7 +2007,7 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.app.closePaymentModal()">Cancel</button>
+        <button class="btn btn-secondary" onclick="window.app.closePaymentModal()" data-i18n="cancel_btn">Cancel</button>
         <button class="btn btn-emerald" onclick="window.app.processUPIPayment()" data-i18n="pay_upi_btn">
           Pay ₹116.82 via Dynamic UPI
         </button>
@@ -924,10 +2017,10 @@
 
   <!-- Consultation Booking Modal -->
   <div class="modal-overlay" id="bookingModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bookingModalTitle">
       <div class="modal-header">
-        <h3 class="modal-title">Schedule Advocate Consultation</h3>
-        <button class="modal-close" onclick="window.app.closeBookingModal()">&times;</button>
+        <h3 class="modal-title" id="bookingModalTitle" data-i18n="modal_booking_title">Schedule Advocate Consultation</h3>
+        <button class="modal-close" onclick="window.app.closeBookingModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
       </div>
       <div class="modal-body">
         <div style="margin-bottom: 16px;">
@@ -949,7 +2042,7 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.app.closeBookingModal()">Cancel</button>
+        <button class="btn btn-secondary" onclick="window.app.closeBookingModal()" data-i18n="cancel_btn">Cancel</button>
         <button class="btn btn-primary" onclick="window.app.confirmBooking()">
           Proceed to Tech Fee Checkout (₹116.82)
         </button>
@@ -959,10 +2052,10 @@
 
   <!-- Sign Lawyer Instruction Modal -->
   <div class="modal-overlay" id="instructionSignModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="instructionSignModalTitle">
       <div class="modal-header">
-        <h3 class="modal-title">Sign & Affirm Advocate Instruction</h3>
-        <button class="modal-close" onclick="window.app.closeSignInstructionModal()">&times;</button>
+        <h3 class="modal-title" id="instructionSignModalTitle" data-i18n="sign_instruction_title">Confirm these dates are correct</h3>
+        <button class="modal-close" onclick="window.app.closeSignInstructionModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
       </div>
       <div class="modal-body">
         <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 14px; margin-bottom: 14px;">
@@ -972,13 +2065,13 @@
           </div>
         </div>
         <p style="font-size: 13px; color: #475569;">
-          By affirming, you verify the factual accuracy of this case timeline under Section 63 of Bharatiya Sakshya Adhiniyam, 2023.
+          Confirming helps ensure your case timeline matches your records before filing.
         </p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.app.closeSignInstructionModal()">Cancel</button>
+        <button class="btn btn-secondary" onclick="window.app.closeSignInstructionModal()" data-i18n="cancel_btn">Cancel</button>
         <button class="btn btn-emerald" onclick="window.app.confirmSignInstruction()">
-          ✓ Digitally Affirm & Sign
+          ✓ Confirm dates are correct
         </button>
       </div>
     </div>
@@ -986,10 +2079,10 @@
 
   <!-- Create Evidence Request Modal -->
   <div class="modal-overlay" id="createEvidenceRequestModal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="createEvidenceRequestModalTitle">
       <div class="modal-header">
-        <h3 class="modal-title">Request Missing Evidence Document</h3>
-        <button class="modal-close" onclick="window.app.closeCreateEvidenceRequestModal()">&times;</button>
+        <h3 class="modal-title" id="createEvidenceRequestModalTitle" data-i18n="modal_evidence_req_title">Request Missing Evidence Document</h3>
+        <button class="modal-close" onclick="window.app.closeCreateEvidenceRequestModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -1002,10 +2095,272 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="window.app.closeCreateEvidenceRequestModal()">Cancel</button>
+        <button class="btn btn-secondary" onclick="window.app.closeCreateEvidenceRequestModal()" data-i18n="cancel_btn">Cancel</button>
         <button class="btn btn-primary" onclick="window.app.submitCreateEvidenceRequest()">
           Issue Evidence Request
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Regulatory Disclosures & Statutory Legal Notice Modal -->
+  <div class="modal-overlay" id="legalDisclaimerModal">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="legalDisclaimerModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="legalDisclaimerModalTitle" data-i18n="modal_disclaimer_title">Regulatory Disclosures & Statutory Legal Notice</h3>
+        <button class="modal-close" onclick="window.app.closeDisclaimerModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size: 13px; line-height: 1.7; color: #334155;">
+          <h4 style="font-size: 15px; font-weight: 700; color: #0B192C; margin-bottom: 6px;">1. Bar Council of India Rule 36 Non-Solicitation</h4>
+          <p style="margin-bottom: 14px;">
+            The Bar Council of India does not permit advertisement or solicitation by advocates in any form or manner. By accessing LegalConnect or searching the advocate directory, you acknowledge and confirm that you are seeking information relating to enrolled advocates of your own accord and that there has been no form of solicitation, advertisement, or inducement by LegalConnect or its participating members.
+          </p>
+
+          <h4 style="font-size: 15px; font-weight: 700; color: #0B192C; margin-bottom: 6px;">2. Informational & Technology Workflow Nature</h4>
+          <p style="margin-bottom: 14px;">
+            The contents and analytical features provided by LegalConnect are intended strictly for educational, informational, and procedural organization purposes. No material, automated brief, statutory element decomposition, or limitation calculation should be construed as formal legal advice. Legal representation requires independent engagement with a qualified advocate enrolled with a State Bar Council.
+          </p>
+
+          <h4 style="font-size: 15px; font-weight: 700; color: #0B192C; margin-bottom: 6px;">3. Section 63 Bharatiya Sakshya Adhiniyam, 2023</h4>
+          <p style="margin-bottom: 14px; background: #F8FAFC; border-left: 3px solid #0B192C; padding: 10px 12px; font-style: italic;" data-i18n="statutory_disclaimer">
+            Legal Notice: Strictly compliant with BCI Rule 36 (non-solicitation) & DPDP Act 2023. Draft BSA 2023 Sec 63 certificates are technical evidence preservation records; court admissibility remains subject to judicial determination.
+          </p>
+
+          <h4 style="font-size: 15px; font-weight: 700; color: #0B192C; margin-bottom: 6px;">4. DPDP Act 2023 Consent & Confidentiality</h4>
+          <p>
+            Data processing occurs pursuant to affirmative consent under Section 6 of the Digital Personal Data Protection Act, 2023. Litigants possess enforceable statutory rights of access, correction, and erasure. All evidence stored in the vault is hashed client-side with SHA-256 before transmission.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="window.app.closeDisclaimerModal()" data-i18n="i_acknowledge_btn">I Acknowledge & Understand</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Authentication Modal: Sign In -->
+  <div class="modal-overlay" id="loginModal">
+    <div class="modal-dialog modal-auth-dialog" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="loginModalTitle" data-i18n="login_modal_title">Sign In to LegalConnect</h3>
+          <div class="modal-subtext" id="loginModalSub" data-i18n="login_modal_sub">Enter your registered email and password to access your secure legal workspace.</div>
+        </div>
+        <button class="modal-close" onclick="window.app.closeLoginModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="auth-error-box" id="loginErrorBox" style="display: none;" role="alert"></div>
+        <div class="auth-notice-box" id="loginNoticeBox" style="display: none;"></div>
+
+        <form id="loginForm" onsubmit="window.app.handleLoginSubmit(event); return false;" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="loginEmail" data-i18n="email_label">Email Address</label>
+            <input type="email" class="form-input" id="loginEmail" placeholder="advocate@example.in or citizen@example.in" required autocomplete="email">
+          </div>
+
+          <div class="form-group">
+            <div class="label-with-action">
+              <label class="form-label" for="loginPassword" data-i18n="password_label">Password</label>
+              <button type="button" class="btn-text-link" id="forgotPasswordBtn" onclick="window.app.showForgotPasswordNotice()" data-i18n="forgot_password">Forgot password?</button>
+            </div>
+            <input type="password" class="form-input" id="loginPassword" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+
+          <div class="auth-forgot-hint" id="forgotPasswordNotice" style="display: none;">
+            <p data-i18n="forgot_password_notice">Password recovery is not yet available online. Please contact LegalConnect support.</p>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn" data-i18n="sign_in">
+            Sign In
+          </button>
+        </form>
+
+        <div class="auth-switch-section">
+          <div class="auth-switch-row">
+            <span data-i18n="no_account_prompt">Don't have an account?</span>
+            <button type="button" class="auth-switch-link" onclick="window.app.switchToRegister()" data-i18n="register_as_citizen">Register as Citizen / Litigant</button>
+          </div>
+          <div class="auth-switch-row">
+            <span data-i18n="advocate_apply_prompt">Practicing advocate?</span>
+            <button type="button" class="auth-switch-link" onclick="window.app.switchToAdvocateRegister()" data-i18n="apply_as_advocate">Apply for Advocate Enrolment</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Authentication Modal: Citizen / Litigant Registration -->
+  <div class="modal-overlay" id="registerModal">
+    <div class="modal-dialog modal-auth-dialog" role="dialog" aria-modal="true" aria-labelledby="registerModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="registerModalTitle" data-i18n="client_register_title">Citizen Registration</h3>
+          <div class="modal-subtext" data-i18n="client_register_sub">Create your secure account to manage legal grievances, track timelines, and preserve digital evidence.</div>
+        </div>
+        <button class="modal-close" onclick="window.app.closeRegisterModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="auth-error-box" id="registerErrorBox" style="display: none;" role="alert"></div>
+
+        <form id="registerForm" onsubmit="window.app.handleRegisterSubmit(event); return false;" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="regFullName" data-i18n="full_name_label">Full Name</label>
+            <input type="text" class="form-input" id="regFullName" placeholder="e.g. Ramesh K. Sharma" required autocomplete="name">
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="regEmail" data-i18n="email_label">Email Address</label>
+              <input type="email" class="form-input" id="regEmail" placeholder="name@example.in" required autocomplete="email">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="regPhone" data-i18n="phone_label">Phone Number</label>
+              <input type="tel" class="form-input" id="regPhone" placeholder="+91 98765 43210" required autocomplete="tel">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="regPassword" data-i18n="password_label">Password</label>
+              <input type="password" class="form-input" id="regPassword" placeholder="Minimum 8 characters" minlength="8" required autocomplete="new-password">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="regLang" data-i18n="preferred_language_label">Preferred Language</label>
+              <select class="form-select" id="regLang">
+                <option value="en" selected>English (EN)</option>
+                <option value="kn">ಕನ್ನಡ (KN)</option>
+                <option value="hi">हिंदी (HI)</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="registerSubmitBtn" data-i18n="register_btn">
+            Create Account & Enter Workspace
+          </button>
+        </form>
+
+        <div class="auth-switch-section">
+          <div class="auth-switch-row">
+            <span data-i18n="already_have_account">Already have an account?</span>
+            <button type="button" class="auth-switch-link" onclick="window.app.switchToLogin()" data-i18n="sign_in">Sign In</button>
+          </div>
+          <div class="auth-switch-row">
+            <span data-i18n="advocate_apply_prompt">Practicing advocate?</span>
+            <button type="button" class="auth-switch-link" onclick="window.app.switchToAdvocateRegister()" data-i18n="apply_as_advocate">Apply for Advocate Enrolment</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Authentication Modal: Advocate Onboarding Application -->
+  <div class="modal-overlay" id="advocateRegisterModal">
+    <div class="modal-dialog modal-auth-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="advocateRegisterModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="advocateRegisterModalTitle" data-i18n="advocate_register_title">Advocate Onboarding Application</h3>
+          <div class="modal-subtext" data-i18n="advocate_register_sub">Apply for Bar Council verified listing and access privileged practitioner tools.</div>
+        </div>
+        <button class="modal-close" onclick="window.app.closeAdvocateRegisterModal()" aria-label="Close dialog" data-i18n-aria-label="modal_close_aria">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="auth-error-box" id="advocateRegisterErrorBox" style="display: none;" role="alert"></div>
+
+        <form id="advocateRegisterForm" onsubmit="window.app.handleAdvocateRegisterSubmit(event); return false;" novalidate>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="advFullName" data-i18n="full_name_label">Full Name</label>
+              <input type="text" class="form-input" id="advFullName" placeholder="Adv. Rajeshwari Hegde" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="advEmail" data-i18n="email_label">Email Address</label>
+              <input type="email" class="form-input" id="advEmail" placeholder="advocate@barcouncil.in" required>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="advPhone" data-i18n="phone_label">Phone Number</label>
+              <input type="tel" class="form-input" id="advPhone" placeholder="+91 98450 12345" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="advPassword" data-i18n="password_label">Password</label>
+              <input type="password" class="form-input" id="advPassword" placeholder="Minimum 8 characters" minlength="8" required>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="form-label" for="advBarNo" data-i18n="bar_enrolment_no_label">Bar Enrolment Number</label>
+              <input type="text" class="form-input" id="advBarNo" placeholder="KAR/1420/2012" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="advBarState" data-i18n="bar_state_label">Bar State</label>
+              <select class="form-select" id="advBarState">
+                <option value="Karnataka" selected>Karnataka</option>
+                <option value="Maharashtra">Maharashtra</option>
+                <option value="Delhi">Delhi</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
+                <option value="Telangana">Telangana</option>
+                <option value="Kerala">Kerala</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="advYear" data-i18n="enrolment_year_label">Enrolment Year</label>
+              <input type="number" class="form-input" id="advYear" value="2018" min="1960" max="2026" required>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="advPrimaryCourt" data-i18n="primary_court_label">Primary Court Forum</label>
+              <input type="text" class="form-input" id="advPrimaryCourt" value="High Court of Karnataka, Bengaluru" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="advAdmittedCourts" data-i18n="admitted_courts_label">Admitted Courts</label>
+              <input type="text" class="form-input" id="advAdmittedCourts" placeholder="City Civil Court, High Court of Karnataka">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" data-i18n="practice_areas_label">Practice Areas</label>
+            <div class="auth-checkbox-grid">
+              <label class="checkbox-label"><input type="checkbox" name="advPractice" value="CIVIL_LITIGATION" checked> Civil Litigation</label>
+              <label class="checkbox-label"><input type="checkbox" name="advPractice" value="COMMERCIAL_DISPUTES" checked> Commercial Disputes</label>
+              <label class="checkbox-label"><input type="checkbox" name="advPractice" value="CHEQUE_DISHONOUR" checked> Cheque Dishonour (NI 138)</label>
+              <label class="checkbox-label"><input type="checkbox" name="advPractice" value="CONSUMER_COMPLAINTS"> Consumer Complaints</label>
+              <label class="checkbox-label"><input type="checkbox" name="advPractice" value="PROPERTY_LAW"> Property Law</label>
+              <label class="checkbox-label"><input type="checkbox" name="advPractice" value="TENANCY_DISPUTES"> Tenancy Disputes</label>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="advLanguages" data-i18n="languages_spoken_label">Languages Spoken</label>
+              <input type="text" class="form-input" id="advLanguages" value="English, Kannada, Hindi">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="advPrefLang" data-i18n="preferred_language_label">Preferred Language</label>
+              <select class="form-select" id="advPrefLang">
+                <option value="en" selected>English (EN)</option>
+                <option value="kn">ಕನ್ನಡ (KN)</option>
+                <option value="hi">हिंदी (HI)</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="advocateRegisterSubmitBtn" data-i18n="submit_advocate_app_btn">
+            Submit Advocate Application
+          </button>
+        </form>
+
+        <div class="auth-switch-section">
+          <div class="auth-switch-row">
+            <span data-i18n="already_have_account">Already have an account?</span>
+            <button type="button" class="auth-switch-link" onclick="window.app.switchToLogin()" data-i18n="sign_in">Sign In</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

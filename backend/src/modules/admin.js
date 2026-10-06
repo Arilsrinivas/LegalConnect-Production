@@ -21,24 +21,34 @@ async function listAdvocatesAdmin(req, res) {
     const db = await getDatabase();
 
     const query = status && status !== 'ALL'
-      ? `SELECT a.id, a.user_id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
-                a.bar_council_number as "barCouncilNumber", a.bar_state_code as "barStateCode",
-                a.enrolment_year as "enrolmentYear", a.practice_areas as "practiceAreas",
-                a.court_complexes as "courtComplexes", a.languages_spoken as "languagesSpoken",
+      ? `SELECT a.id, a.id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
+                a.bar_enrolment_no as "barCouncilNumber", a.bar_enrolment_no as "barEnrolmentNo",
+                a.bar_state as "barStateCode", a.bar_state as "barState",
+                EXTRACT(YEAR FROM a.enrolment_date)::int as "enrolmentYear",
+                a.primary_court as "primaryCourt",
+                a.practice_areas as "practiceAreas",
+                a.admitted_courts as "courtComplexes",
+                a.admitted_courts as "admittedCourts",
+                a.languages_spoken as "languagesSpoken",
                 a.verification_status as "verificationStatus", a.verified_at as "verifiedAt",
                 a.created_at as "createdAt"
          FROM advocates a
-         JOIN users u ON a.user_id = u.id
+         JOIN users u ON a.id = u.id
          WHERE a.verification_status = $1
          ORDER BY a.created_at DESC;`
-      : `SELECT a.id, a.user_id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
-                a.bar_council_number as "barCouncilNumber", a.bar_state_code as "barStateCode",
-                a.enrolment_year as "enrolmentYear", a.practice_areas as "practiceAreas",
-                a.court_complexes as "courtComplexes", a.languages_spoken as "languagesSpoken",
+      : `SELECT a.id, a.id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
+                a.bar_enrolment_no as "barCouncilNumber", a.bar_enrolment_no as "barEnrolmentNo",
+                a.bar_state as "barStateCode", a.bar_state as "barState",
+                EXTRACT(YEAR FROM a.enrolment_date)::int as "enrolmentYear",
+                a.primary_court as "primaryCourt",
+                a.practice_areas as "practiceAreas",
+                a.admitted_courts as "courtComplexes",
+                a.admitted_courts as "admittedCourts",
+                a.languages_spoken as "languagesSpoken",
                 a.verification_status as "verificationStatus", a.verified_at as "verifiedAt",
                 a.created_at as "createdAt"
          FROM advocates a
-         JOIN users u ON a.user_id = u.id
+         JOIN users u ON a.id = u.id
          ORDER BY a.created_at DESC;`;
 
     const params = status && status !== 'ALL' ? [status] : [];
@@ -114,11 +124,13 @@ async function listDocumentsForModeration(req, res) {
     const result = await db.query(
       `SELECT d.id, d.matter_id as "matterId", d.uploaded_by_user_id as "uploaderId",
               u.full_name as "uploaderName", u.email as "uploaderEmail",
-              d.original_filename as "originalFilename", d.file_size_bytes as "fileSizeBytes",
-              d.mime_type as "mimeType", d.sha256_hex as "sha256Hex",
-              d.virus_scan_status as "virusScanStatus", d.created_at as "createdAt"
+              d.file_name as "originalFilename", d.file_name as "fileName", d.file_size_bytes as "fileSizeBytes",
+              d.file_type as "mimeType", dh.sha256_hex as "sha256Hex",
+              d.created_at as "createdAt"
        FROM evidence_documents d
        LEFT JOIN users u ON d.uploaded_by_user_id = u.id
+       LEFT JOIN document_hashes dh ON d.id = dh.document_id
+       WHERE d.is_deleted = FALSE
        ORDER BY d.created_at DESC LIMIT 100;`
     );
     return res.status(200).json(result.rows);

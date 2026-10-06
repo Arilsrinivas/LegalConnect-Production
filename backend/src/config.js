@@ -178,7 +178,9 @@ module.exports = {
   APP_BASE_URL: process.env.APP_BASE_URL || 'http://localhost:8080',
   
   // Database
-  DATABASE_URL: process.env.DATABASE_URL || null,
+  DATABASE_URL: (process.env.NODE_ENV === 'test' && process.env.TEST_DATABASE_URL)
+    ? process.env.TEST_DATABASE_URL
+    : (process.env.DATABASE_URL || null),
   PG_DATA_DIR: process.env.PG_DATA_DIR || path.join(__dirname, '..', '..', '.data', 'postgres'),
   
   // Security & Authentication

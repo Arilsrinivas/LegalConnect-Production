@@ -119,7 +119,7 @@ class CaseGraphVisualizer {
     if (!node) return;
     const type = node.nodeType || node.node_type;
     const label = node.label;
-    alert(`CaseGraph Node Inspector:\n\nType: ${type}\nLabel: ${label}\nID: ${node.id}`);
+    alert(`Case map inspector:\n\nType: ${type}\nLabel: ${label}\nID: ${node.id}`);
   }
 }
 

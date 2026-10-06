@@ -13,7 +13,7 @@ const { calculateLimitation } = require('./limitationEngine');
 const { verifyGatekeeper } = require('./noHallucinationGate');
 
 const MANDATORY_UPL_DISCLAIMER =
-  'Notice: This document provides evidence-grounded factual structuring and statutory cross-referencing. ' +
+  'Notice: Pre-litigation analytical dossier. This document provides evidence-grounded factual structuring and statutory cross-referencing. ' +
   'It does not constitute formal legal advice or create an advocate-client relationship. All conclusions, ' +
   'procedural paths, and statutory interpretations must be reviewed, verified, and adopted by a licensed advocate enrolled with a State Bar Council.';
 

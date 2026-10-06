@@ -7,7 +7,7 @@ const assert = require('assert');
 const request = require('http');
 const app = require('../src/server');
 const { getDatabase } = require('../src/db');
-const { hashPassword, verifyPassword } = require('../src/auth');
+const { hashPassword, verifyPassword, provisionAdminUser } = require('../src/auth');
 const { parseGrievanceNarrative } = require('../src/modules/intake');
 const { CNR_REGEX, decodeCnrNumber } = require('../src/modules/cnr');
 
@@ -73,12 +73,12 @@ async function runTests() {
 
   // 1. Unit Tests
   console.log('[Suite 1: Cryptographic Authentication & Scrypt Hashing]');
-  test('Scrypt Password Hashing and Timing-Safe Verification', () => {
-    const { salt, hash } = hashPassword('SecurePass123!');
+  await testAsync('Scrypt Password Hashing and Timing-Safe Verification', async () => {
+    const { salt, hash } = await hashPassword('SecurePass123!');
     assert.strictEqual(typeof salt, 'string');
     assert.strictEqual(typeof hash, 'string');
-    assert.strictEqual(verifyPassword('SecurePass123!', salt, hash), true);
-    assert.strictEqual(verifyPassword('WrongPass', salt, hash), false);
+    assert.strictEqual(await verifyPassword('SecurePass123!', salt, hash), true);
+    assert.strictEqual(await verifyPassword('WrongPass', salt, hash), false);
   });
 
   console.log('\n[Suite 2: Multilingual Grievance Narrative Intake Parsing]');
@@ -379,44 +379,43 @@ async function runTests() {
     assert.ok(listRes.body.some(d => d.id === deadlineId));
   });
 
-  // Register Advocate and Admin for privileged tests
+  // Register Advocate via controlled onboarding endpoint and Admin via provisioning
   let advocateToken, advocateUserId, advocateProfileId;
   const advEmail = `advocate_${Date.now()}@example.com`;
-  const advReg = await makeRequest('POST', '/auth/register', {
+  const uniqueEnrolment = `KAR/${Math.floor(1000 + Math.random() * 8999)}/${Date.now().toString().slice(-4)}`;
+  const advReg = await makeRequest('POST', '/auth/register-advocate', {
     fullName: 'Adv. S. K. Rao',
     email: advEmail,
     phoneNumber: '9845011111',
     password: 'AdvocatePass2026!',
-    role: 'ADVOCATE'
+    barEnrolmentNo: uniqueEnrolment,
+    barState: 'Karnataka',
+    enrolmentYear: 2012,
+    practiceAreas: ['CIVIL', 'COMMERCIAL', 'BANKING'],
+    courtComplexes: ['Bengaluru City Civil Court', 'Karnataka High Court'],
+    primaryCourt: 'Bengaluru City Civil Court',
+    languagesSpoken: ['en', 'kn', 'hi']
   });
   assert.strictEqual(advReg.status, 201);
   advocateToken = advReg.body.token;
   advocateUserId = advReg.body.user.id;
-
-  // Submit KSBC verification for advocate
-  const uniqueEnrolment = `KAR/${Math.floor(1000 + Math.random() * 8999)}/${Date.now().toString().slice(-4)}`;
-  const advVerify = await makeRequest('POST', '/advocates/verify', {
-    barCouncilNumber: uniqueEnrolment,
-    barStateCode: 'KA',
-    enrolmentYear: 2012,
-    practiceAreas: ['CIVIL', 'COMMERCIAL', 'BANKING'],
-    courtComplexes: ['Bengaluru City Civil Court', 'Karnataka High Court'],
-    languagesSpoken: ['en', 'kn', 'hi']
-  }, advocateToken);
-  assert.strictEqual(advVerify.status, 200);
-  advocateProfileId = advVerify.body.advocate.id;
+  advocateProfileId = advReg.body.advocate.id;
 
   let adminToken;
   const adminEmail = `admin_${Date.now()}@example.com`;
-  const adminReg = await makeRequest('POST', '/auth/register', {
+  await provisionAdminUser({
     fullName: 'Chief Compliance Officer',
     email: adminEmail,
-    phoneNumber: '9845022222',
     password: 'AdminSuperPass2026!',
+    phoneNumber: '9845022222',
     role: 'SYSTEM_ADMIN'
   });
-  assert.strictEqual(adminReg.status, 201);
-  adminToken = adminReg.body.token;
+  const adminLogin = await makeRequest('POST', '/auth/login', {
+    email: adminEmail,
+    password: 'AdminSuperPass2026!'
+  });
+  assert.strictEqual(adminLogin.status, 200);
+  adminToken = adminLogin.body.token;
 
   // Admin verifies advocate
   await testAsync('Admin sets advocate verification status to VERIFIED', async () => {

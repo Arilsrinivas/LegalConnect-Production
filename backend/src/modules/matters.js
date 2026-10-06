@@ -5,6 +5,40 @@
 
 const { getDatabase } = require('../db');
 const { recordAuditEvent } = require('../audit');
+const { parseGrievanceNarrative } = require('./intake');
+const { extractStructuredFacts, generateClarifyingQuestions } = require('../../../ai/src/intakeExtraction');
+
+const VALID_MATTER_TYPES = new Set([
+  'EMPLOYMENT_DISPUTE',
+  'TENANCY_DISPUTE',
+  'CONSUMER_COMPLAINT',
+  'CHEQUE_DISHONOUR_NI138',
+  'SUMMARY_CONTRACT_DEBT',
+  'MOTOR_ACCIDENT_CLAIMS',
+  'FAMILY_MATRIMONIAL',
+  'COMMERCIAL_DISPUTE',
+  'GENERAL_CIVIL',
+  'CRIMINAL_DEFENSE'
+]);
+
+const CATEGORY_MAP = {
+  cheque: 'CHEQUE_DISHONOUR_NI138',
+  deposit: 'TENANCY_DISPUTE',
+  rent: 'TENANCY_DISPUTE',
+  tenancy: 'TENANCY_DISPUTE',
+  salary: 'EMPLOYMENT_DISPUTE',
+  wage: 'EMPLOYMENT_DISPUTE',
+  employment: 'EMPLOYMENT_DISPUTE',
+  builder: 'CONSUMER_COMPLAINT',
+  consumer: 'CONSUMER_COMPLAINT',
+  debt: 'SUMMARY_CONTRACT_DEBT',
+  motor: 'MOTOR_ACCIDENT_CLAIMS',
+  accident: 'MOTOR_ACCIDENT_CLAIMS',
+  matrimonial: 'FAMILY_MATRIMONIAL',
+  family: 'FAMILY_MATRIMONIAL',
+  commercial: 'COMMERCIAL_DISPUTE',
+  civil: 'GENERAL_CIVIL'
+};
 
 const VALID_STATE_TRANSITIONS = {
   'DRAFT_INTAKE': ['SEEKER_CONSENTED'],
@@ -26,14 +60,20 @@ async function listUserMatters(req, res) {
     let params = [];
 
     if (req.user.role === 'SYSTEM_ADMIN' || req.user.role === 'SME_ADMIN') {
-      query = `SELECT id, reference_number as "referenceNumber", title, matter_type as "matterType", status, cnr_number as "cnrNumber", created_at as "createdAt" FROM matters ORDER BY created_at DESC;`;
+      query = `SELECT id, reference_number as "referenceNumber", title, matter_type as "matterType", status, cnr_number as "cnrNumber", matter_summary as "matterSummary", created_at as "createdAt", updated_at as "updatedAt" FROM matters ORDER BY created_at DESC;`;
     } else if (req.user.role === 'ADVOCATE') {
-      query = `SELECT id, reference_number as "referenceNumber", title, matter_type as "matterType", status, cnr_number as "cnrNumber", created_at as "createdAt" FROM matters WHERE assigned_advocate_id = $1 ORDER BY created_at DESC;`;
+      if (req.user.verification_status !== 'VERIFIED') {
+        return res.status(403).json({
+          code: 'ADVOCATE_NOT_VERIFIED',
+          message: `Advocate workspace requires VERIFIED status. Current status: ${req.user.verification_status || 'PENDING'}`
+        });
+      }
+      query = `SELECT id, reference_number as "referenceNumber", title, matter_type as "matterType", status, cnr_number as "cnrNumber", matter_summary as "matterSummary", created_at as "createdAt", updated_at as "updatedAt" FROM matters WHERE assigned_advocate_id = $1 ORDER BY created_at DESC;`;
       params = [req.user.id];
     } else {
       // LITIGANT
       query = `
-        SELECT m.id, m.reference_number as "referenceNumber", m.title, m.matter_type as "matterType", m.status, m.cnr_number as "cnrNumber", m.created_at as "createdAt"
+        SELECT m.id, m.reference_number as "referenceNumber", m.title, m.matter_type as "matterType", m.status, m.cnr_number as "cnrNumber", m.matter_summary as "matterSummary", m.created_at as "createdAt", m.updated_at as "updatedAt"
         FROM matters m
         LEFT JOIN matter_participants p ON m.id = p.matter_id
         WHERE m.primary_seeker_id = $1 OR p.user_id = $1
@@ -52,52 +92,195 @@ async function listUserMatters(req, res) {
 
 async function createMatter(req, res) {
   try {
-    const { intakeId, assignedAdvocateId, title, jurisdictionState = 'Karnataka', jurisdictionDistrict = 'Bengaluru Urban' } = req.body;
+    // 1. Authenticated client only
+    if (req.user.role !== 'LITIGANT') {
+      return res.status(403).json({
+        code: 'FORBIDDEN',
+        message: 'Only clients (litigants) can create matters via client intake'
+      });
+    }
+
+    const {
+      intakeId,
+      narrative,
+      narrativeText,
+      problemDescription,
+      title,
+      category,
+      matterType: reqMatterType,
+      jurisdictionState = 'Karnataka',
+      jurisdictionDistrict = 'Bengaluru Urban',
+      incidentDate,
+      deadlineDate,
+      preferredLanguage = 'en',
+      assignedAdvocateId
+    } = req.body;
+
+    const rawNarrative = narrative || narrativeText || problemDescription;
+
+    if (!intakeId && (!rawNarrative || typeof rawNarrative !== 'string' || rawNarrative.trim().length < 5)) {
+      return res.status(400).json({
+        code: 'INVALID_MATTER_INPUT',
+        message: 'A grievance description (minimum 5 characters) or valid intakeId is required'
+      });
+    }
+
     const db = await getDatabase();
 
-    // Verify intake record
-    const intakeRes = await db.query('SELECT * FROM intake_records WHERE id = $1', [intakeId]);
-    if (intakeRes.rows.length === 0) {
-      return res.status(404).json({ code: 'INTAKE_NOT_FOUND', message: 'Referenced intake narrative was not found' });
+    let resolvedMatterType = 'GENERAL_CIVIL';
+    let resolvedSummary = '';
+    let resolvedIntakeId = intakeId || null;
+    let claims = [];
+    let parties = [];
+    let statutes = [];
+    let courts = [];
+
+    if (intakeId) {
+      const intakeRes = await db.query('SELECT * FROM intake_records WHERE id = $1', [intakeId]);
+      if (intakeRes.rows.length === 0) {
+        return res.status(404).json({ code: 'INTAKE_NOT_FOUND', message: 'Referenced intake narrative was not found' });
+      }
+      const intake = intakeRes.rows[0];
+      resolvedMatterType = intake.matter_type || 'GENERAL_CIVIL';
+      resolvedSummary = intake.plain_language_summary || '';
+      claims = intake.extracted_claims || [];
+      parties = intake.extracted_parties || [];
+      statutes = intake.governing_statutes || [];
+      courts = intake.recommended_courts || [];
+    } else {
+      const parsed = parseGrievanceNarrative(rawNarrative, preferredLanguage);
+      resolvedMatterType = parsed.matterType;
+      resolvedSummary = parsed.plainLanguageSummary;
+      claims = parsed.extractedClaims;
+      parties = parsed.extractedParties;
+      statutes = parsed.governingStatutes;
+      courts = parsed.recommendedCourts;
     }
-    const intake = intakeRes.rows[0];
 
-    // Reference number generator
-    const year = new Date().getFullYear();
-    const rand = Math.floor(1000 + Math.random() * 9000);
-    const refNo = `LC-BLR-${year}-${rand}`;
+    // Allow category / matterType override if valid
+    const candidateType = reqMatterType || (category && CATEGORY_MAP[category.toLowerCase()]);
+    if (candidateType && VALID_MATTER_TYPES.has(candidateType)) {
+      resolvedMatterType = candidateType;
+    }
 
-    const matterTitle = title || `${intake.matter_type.replace('_', ' ')} - ${refNo}`;
+    if (req.body.matterSummary) {
+      resolvedSummary = req.body.matterSummary;
+    }
 
-    const insertRes = await db.query(
-      `INSERT INTO matters 
-       (reference_number, title, matter_type, status, primary_seeker_id, assigned_advocate_id, jurisdiction_state, jurisdiction_district, matter_summary)
-       VALUES ($1, $2, $3, 'SEEKER_CONSENTED', $4, $5, $6, $7, $8)
-       RETURNING *;`,
-      [refNo, matterTitle, intake.matter_type, req.user.id, assignedAdvocateId || null, jurisdictionState, jurisdictionDistrict, intake.plain_language_summary]
-    );
-    const matter = insertRes.rows[0];
+    // Atomic transaction for database persistence
+    const matter = await db.withTransaction(async (client) => {
+      // 1. If intake record wasn't already created, persist it in intake_records
+      if (!resolvedIntakeId && rawNarrative) {
+        const structured = extractStructuredFacts(rawNarrative, preferredLanguage, {
+          userName: req.user.full_name,
+          jurisdictionState,
+          jurisdictionDistrict,
+          matterType: resolvedMatterType
+        });
+        const clarifyingQuestions = generateClarifyingQuestions(structured, preferredLanguage);
 
-    // Add litigant and advocate to participants
-    await db.query(
-      `INSERT INTO matter_participants (matter_id, user_id, participant_role) VALUES ($1, $2, 'PRIMARY_LITIGANT');`,
-      [matter.id, req.user.id]
-    );
-    if (assignedAdvocateId) {
-      await db.query(
-        `INSERT INTO matter_participants (matter_id, user_id, participant_role) VALUES ($1, $2, 'REPRESENTING_ADVOCATE');`,
-        [matter.id, assignedAdvocateId]
+        const intakeInsert = await client.query(
+          `INSERT INTO intake_records
+           (user_id, narrative_text, language, jurisdiction_state, jurisdiction_district, matter_type,
+            extracted_claims, extracted_parties, governing_statutes, plain_language_summary, recommended_courts,
+            structured_facts, clarifying_questions)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           RETURNING id;`,
+          [
+            req.user.id,
+            rawNarrative,
+            preferredLanguage,
+            jurisdictionState,
+            jurisdictionDistrict,
+            resolvedMatterType,
+            JSON.stringify(claims),
+            JSON.stringify(parties),
+            JSON.stringify(statutes),
+            resolvedSummary,
+            JSON.stringify(courts),
+            JSON.stringify(structured),
+            JSON.stringify(clarifyingQuestions)
+          ]
+        );
+        resolvedIntakeId = intakeInsert.rows[0].id;
+      }
+
+      // 2. Generate unique reference number (LC-BLR-YYYY-XXXX)
+      const year = new Date().getFullYear();
+      let refNo = '';
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        const candidate = `LC-BLR-${year}-${rand}`;
+        const existing = await client.query('SELECT id FROM matters WHERE reference_number = $1', [candidate]);
+        if (existing.rows.length === 0) {
+          refNo = candidate;
+          break;
+        }
+      }
+      if (!refNo) {
+        refNo = `LC-BLR-${year}-${Date.now().toString().slice(-4)}`;
+      }
+
+      const matterTitle = title || `${resolvedMatterType.replace(/_/g, ' ')} - ${refNo}`;
+
+      // 3. Insert matter (NEVER trust client-supplied primary_seeker_id; always req.user.id)
+      const insertRes = await client.query(
+        `INSERT INTO matters
+         (reference_number, title, matter_type, status, primary_seeker_id, assigned_advocate_id, jurisdiction_state, jurisdiction_district, matter_summary)
+         VALUES ($1, $2, $3, 'SEEKER_CONSENTED', $4, $5, $6, $7, $8)
+         RETURNING *;`,
+        [
+          refNo,
+          matterTitle,
+          resolvedMatterType,
+          req.user.id,
+          assignedAdvocateId || null,
+          jurisdictionState,
+          jurisdictionDistrict,
+          resolvedSummary
+        ]
       );
-    }
+      const newMatter = insertRes.rows[0];
 
-    // Initialize root CaseGraph node
-    const nodeRes = await db.query(
-      `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
-       VALUES ($1, 'MATTER', $2, $3)
-       RETURNING id;`,
-      [matter.id, matter.title, JSON.stringify({ referenceNumber: refNo, matterType: matter.matter_type })]
-    );
+      // Link intake record to this matter
+      if (resolvedIntakeId) {
+        await client.query('UPDATE intake_records SET matter_id = $1 WHERE id = $2;', [newMatter.id, resolvedIntakeId]);
+      }
 
+      // 4. Insert matter participant (PRIMARY_LITIGANT)
+      await client.query(
+        `INSERT INTO matter_participants (matter_id, user_id, participant_role) VALUES ($1, $2, 'PRIMARY_LITIGANT');`,
+        [newMatter.id, req.user.id]
+      );
+
+      if (assignedAdvocateId) {
+        await client.query(
+          `INSERT INTO matter_participants (matter_id, user_id, participant_role) VALUES ($1, $2, 'REPRESENTING_ADVOCATE');`,
+          [newMatter.id, assignedAdvocateId]
+        );
+      }
+
+      // 5. Initialize root CaseGraph node
+      await client.query(
+        `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+         VALUES ($1, 'MATTER', $2, $3);`,
+        [
+          newMatter.id,
+          newMatter.title,
+          JSON.stringify({
+            referenceNumber: refNo,
+            matterType: newMatter.matter_type,
+            incidentDate: incidentDate || null,
+            deadlineDate: deadlineDate || null,
+            intakeId: resolvedIntakeId
+          })
+        ]
+      );
+
+      return newMatter;
+    });
+
+    // 6. Record immutable audit event
     await recordAuditEvent({
       matterId: matter.id,
       actorUserId: req.user.id,
@@ -108,17 +291,24 @@ async function createMatter(req, res) {
       clientIp: req.ip || '127.0.0.1'
     });
 
+    // 7. Return canonical matter payload
     return res.status(201).json({
       id: matter.id,
       referenceNumber: matter.reference_number,
       title: matter.title,
       matterType: matter.matter_type,
       status: matter.status,
+      primarySeekerId: matter.primary_seeker_id,
       assignedAdvocateId: matter.assigned_advocate_id,
+      jurisdictionState: matter.jurisdiction_state,
+      jurisdictionDistrict: matter.jurisdiction_district,
+      matterSummary: matter.matter_summary,
       cnrNumber: matter.cnr_number,
-      createdAt: matter.created_at
+      createdAt: matter.created_at,
+      updatedAt: matter.updated_at
     });
   } catch (err) {
+    console.error('[MATTERS ERROR] createMatter failed:', err);
     return res.status(500).json({ code: 'CREATE_MATTER_FAILED', message: err.message });
   }
 }
@@ -139,7 +329,9 @@ async function getMatterDetail(req, res) {
         m.jurisdiction_state as "jurisdictionState",
         m.jurisdiction_district as "jurisdictionDistrict",
         m.matter_summary as "matterSummary",
+        m.primary_seeker_id as "primarySeekerId",
         m.created_at as "createdAt",
+        m.updated_at as "updatedAt",
         adv.id as "advocateId",
         u_adv.full_name as "advocateName",
         adv.primary_court as "advocatePrimaryCourt"
@@ -161,8 +353,13 @@ async function getMatterDetail(req, res) {
       matterType: row.matterType,
       status: row.status,
       cnrNumber: row.cnrNumber,
+      jurisdictionState: row.jurisdictionState,
+      jurisdictionDistrict: row.jurisdictionDistrict,
       jurisdictionCourt: `${row.jurisdictionDistrict}, ${row.jurisdictionState}`,
-      createdAt: row.createdAt
+      matterSummary: row.matterSummary,
+      primarySeekerId: row.primarySeekerId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt
     };
 
     if (row.advocateId) {
@@ -171,6 +368,25 @@ async function getMatterDetail(req, res) {
         fullName: row.advocateName,
         primaryCourt: row.advocatePrimaryCourt
       };
+    }
+
+    // Attach structured intake data if available
+    const intakeRes = await db.query(
+      `SELECT i.id, i.narrative_text, i.structured_facts, i.clarifying_questions, i.clarification_answers
+       FROM intake_records i
+       JOIN case_graph_nodes n ON n.matter_id = $1 AND n.node_type = 'MATTER'
+       WHERE (n.properties->>'intakeId')::text = i.id::text OR i.matter_id = $1
+       ORDER BY i.created_at DESC LIMIT 1;`,
+      [id]
+    );
+
+    if (intakeRes.rows.length > 0) {
+      const intakeRow = intakeRes.rows[0];
+      payload.intakeId = intakeRow.id;
+      payload.intakeNarrative = intakeRow.narrative_text;
+      payload.structuredFacts = intakeRow.structured_facts || {};
+      payload.clarifyingQuestions = intakeRow.clarifying_questions || [];
+      payload.clarificationAnswers = intakeRow.clarification_answers || [];
     }
 
     return res.status(200).json(payload);
@@ -341,6 +557,18 @@ async function assignAdvocateToMatter(req, res) {
       return res.status(400).json({ code: 'MISSING_ADVOCATE_ID', message: 'advocateUserId is required' });
     }
     const db = await getDatabase();
+
+    // Verify advocate has VERIFIED status
+    const advCheck = await db.query(
+      'SELECT verification_status FROM advocates WHERE id = $1',
+      [advocateUserId]
+    );
+    if (advCheck.rows.length === 0 || advCheck.rows[0].verification_status !== 'VERIFIED') {
+      return res.status(403).json({
+        code: 'ADVOCATE_NOT_VERIFIED',
+        message: 'Only verified advocates can be assigned to matters'
+      });
+    }
 
     await db.query(
       `UPDATE matters SET assigned_advocate_id = $1, status = 'ADVOCATE_MATCHED', updated_at = CURRENT_TIMESTAMP WHERE id = $2;`,

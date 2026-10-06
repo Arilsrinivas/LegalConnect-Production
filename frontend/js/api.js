@@ -7,25 +7,45 @@ const API_BASE = window.location.origin;
 
 class LegalConnectAPI {
   constructor() {
-    this.token = localStorage.getItem('legalconnect_jwt') || null;
-    this.currentUser = JSON.parse(localStorage.getItem('legalconnect_user') || 'null');
+    // Access token is held STRICTLY in memory for security
+    this.token = null;
+    this.currentUser = null;
+    this.onAuthExpiredCallback = null;
+
+    // Purge any legacy token storage to guarantee clean zero-leak state
+    try {
+      localStorage.removeItem('legalconnect_jwt');
+      localStorage.removeItem('legalconnect_user');
+      localStorage.removeItem('legalconnect_refresh');
+      sessionStorage.removeItem('legalconnect_jwt');
+      sessionStorage.removeItem('legalconnect_user');
+      sessionStorage.removeItem('legalconnect_refresh');
+    } catch (e) {
+      // Ignore storage access restrictions in hardened contexts
+    }
   }
 
   setSession(user, token) {
-    this.currentUser = user;
-    this.token = token;
-    localStorage.setItem('legalconnect_jwt', token);
-    localStorage.setItem('legalconnect_user', JSON.stringify(user));
+    this.currentUser = user || null;
+    this.token = token || null;
   }
 
   clearSession() {
     this.token = null;
     this.currentUser = null;
-    localStorage.removeItem('legalconnect_jwt');
-    localStorage.removeItem('legalconnect_user');
+    try {
+      localStorage.removeItem('legalconnect_jwt');
+      localStorage.removeItem('legalconnect_user');
+      localStorage.removeItem('legalconnect_refresh');
+      sessionStorage.removeItem('legalconnect_refresh');
+    } catch (e) {}
   }
 
-  async request(endpoint, options = {}) {
+  onAuthExpired(cb) {
+    this.onAuthExpiredCallback = cb;
+  }
+
+  async request(endpoint, options = {}, isRetry = false) {
     const headers = {
       'Content-Type': 'application/json',
       'X-Request-Id': 'req-' + Math.random().toString(36).substring(2, 9),
@@ -39,16 +59,50 @@ class LegalConnectAPI {
     try {
       const response = await fetch(`${API_BASE}${endpoint}`, {
         ...options,
-        headers
+        headers,
+        credentials: 'include' // Enforce transmission of HTTP-only refresh cookies
       });
+
+      // Handle 401 Unauthorized with single automatic token refresh attempt
+      const isAuthRoute = [
+        '/auth/login',
+        '/auth/register',
+        '/auth/register-advocate',
+        '/auth/refresh',
+        '/auth/logout'
+      ].some(route => endpoint.startsWith(route));
+
+      if (response.status === 401 && !isRetry && !isAuthRoute) {
+        try {
+          const refreshRes = await this.refreshSession();
+          if (refreshRes && refreshRes.token) {
+            // Re-execute original request with fresh access token
+            return await this.request(endpoint, options, true);
+          }
+        } catch (refreshErr) {
+          this.clearSession();
+          if (this.onAuthExpiredCallback) {
+            this.onAuthExpiredCallback();
+          }
+          const err = new Error('Your session has expired. Please sign in again.');
+          err.code = 'SESSION_EXPIRED';
+          throw err;
+        }
+      }
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.message || `HTTP ${response.status}: Request failed`);
+        const error = new Error(data.message || `HTTP ${response.status}: Request failed`);
+        error.code = data.code || 'REQUEST_FAILED';
+        error.status = response.status;
+        error.details = data.details || [];
+        throw error;
       }
       return data;
     } catch (err) {
-      console.warn(`API call failed for ${endpoint}:`, err.message);
+      if (err.code !== 'SESSION_EXPIRED') {
+        console.warn(`API call failed for ${endpoint}:`, err.message);
+      }
       throw err;
     }
   }
@@ -58,23 +112,98 @@ class LegalConnectAPI {
     return this.request('/health');
   }
 
-  // 2. Auth & Session
+  // 2. Auth & Session Management
   async register(payload) {
+    // Enforce strictly litigant public signup payload - never send a role
+    const cleanPayload = {
+      fullName: payload.fullName,
+      email: payload.email,
+      phoneNumber: payload.phoneNumber,
+      password: payload.password,
+      preferredLanguage: payload.preferredLanguage || 'en'
+    };
+
     const res = await this.request('/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(cleanPayload)
     });
     this.setSession(res.user, res.token);
     return res;
   }
 
-  async login(payload) {
-    const res = await this.request('/auth/login', {
+  async registerAdvocate(payload) {
+    const res = await this.request('/auth/register-advocate', {
       method: 'POST',
       body: JSON.stringify(payload)
     });
+    const user = {
+      ...res.user,
+      verificationStatus: (res.advocate && res.advocate.verification_status) || 'PENDING',
+      advocate: res.advocate
+    };
+    this.setSession(user, res.token);
+    return { ...res, user };
+  }
+
+  async login(payload) {
+    const res = await this.request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payload.email,
+        password: payload.password
+      })
+    });
     this.setSession(res.user, res.token);
+    try {
+      const me = await this.getMe();
+      if (me) {
+        this.currentUser = { ...res.user, ...me.user, ...me };
+      }
+    } catch (e) {
+      // If getMe fails, preserve user from login response
+    }
+    return { ...res, user: this.currentUser };
+  }
+
+  async refreshSession() {
+    const res = await this.request('/auth/refresh', {
+      method: 'POST'
+    });
+    if (res && res.token) {
+      this.setSession(res.user, res.token);
+    }
     return res;
+  }
+
+  async restoreSession() {
+    try {
+      const res = await this.refreshSession();
+      if (res && res.token) {
+        try {
+          const me = await this.getMe();
+          if (me) {
+            this.currentUser = { ...res.user, ...me.user, ...me };
+          }
+        } catch (e) {}
+        return this.currentUser;
+      }
+      return null;
+    } catch (err) {
+      this.clearSession();
+      return null;
+    }
+  }
+
+  async logout() {
+    try {
+      await this.request('/auth/logout', {
+        method: 'POST'
+      });
+    } catch (e) {
+      // Ignore network errors on logout
+    } finally {
+      this.clearSession();
+    }
   }
 
   async getMe() {
@@ -131,6 +260,21 @@ class LegalConnectAPI {
 
   async getMatter(id) {
     return this.request(`/matters/${id}`);
+  }
+
+  async getIntakeClarifications(matterId) {
+    return this.request(`/matters/${matterId}/clarifications`);
+  }
+
+  async submitClarifications(matterId, answers) {
+    return this.request(`/matters/${matterId}/clarifications`, {
+      method: 'POST',
+      body: JSON.stringify({ answers })
+    });
+  }
+
+  async getMatterIntake(matterId) {
+    return this.request(`/matters/${matterId}/intake`);
   }
 
   async updateMatterStatus(id, status, notes = '') {
