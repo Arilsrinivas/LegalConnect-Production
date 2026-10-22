@@ -41,6 +41,14 @@ class LegalConnectAPI {
     } catch (e) {}
   }
 
+  getToken() {
+    return this.token;
+  }
+
+  getUser() {
+    return this.currentUser;
+  }
+
   onAuthExpired(cb) {
     this.onAuthExpiredCallback = cb;
   }
@@ -229,7 +237,7 @@ class LegalConnectAPI {
     return this.request('/consent/rights');
   }
 
-  // 4. Advocates Directory (BCI Rule 36 Strict)
+  // 4. Advocates Directory (BCI Rule 36 Strict) & Practitioner Onboarding
   async listAdvocates(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/advocates?${qs}`);
@@ -237,6 +245,50 @@ class LegalConnectAPI {
 
   async getAdvocate(id) {
     return this.request(`/advocates/${id}`);
+  }
+
+  async getMyAdvocateProfile() {
+    return this.request('/advocates/me');
+  }
+
+  async updateMyAdvocateProfile(payload) {
+    return this.request('/advocates/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async submitAdvocateVerificationApplication(payload = {}) {
+    return this.request('/advocates/me/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async listMyVerificationDocuments() {
+    return this.request('/advocates/me/documents');
+  }
+
+  async uploadVerificationDocument(fileOrData, docType = 'BAR_COUNCIL_ID') {
+    if (fileOrData instanceof FormData) {
+      return this.request('/advocates/me/documents', {
+        method: 'POST',
+        body: fileOrData
+      });
+    } else if (fileOrData instanceof File || fileOrData instanceof Blob) {
+      const formData = new FormData();
+      formData.append('file', fileOrData);
+      formData.append('documentType', docType);
+      return this.request('/advocates/me/documents', {
+        method: 'POST',
+        body: formData
+      });
+    } else {
+      return this.request('/advocates/me/documents', {
+        method: 'POST',
+        body: JSON.stringify(fileOrData)
+      });
+    }
   }
 
   async submitAdvocateVerification(payload) {
@@ -636,6 +688,38 @@ class LegalConnectAPI {
   async listAdminAdvocates(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/admin/advocates?${qs}`);
+  }
+
+  async getAdminAdvocateDetails(advocateId) {
+    return this.request(`/admin/advocates/${advocateId}`);
+  }
+
+  async approveAdvocate(advocateId, payload = {}) {
+    return this.request(`/admin/advocates/${advocateId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async rejectAdvocate(advocateId, payload) {
+    return this.request(`/admin/advocates/${advocateId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async requestAdvocateInformation(advocateId, payload) {
+    return this.request(`/admin/advocates/${advocateId}/request-information`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async suspendAdvocate(advocateId, payload = {}) {
+    return this.request(`/admin/advocates/${advocateId}/suspend`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
   }
 
   async setAdvocateVerification(advocateId, payload) {

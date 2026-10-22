@@ -61,23 +61,43 @@ async function recordAuditEvent({
 
 async function verifyAuditLedgerIntegrity(matterId = null) {
   const db = await getDatabase();
-  const query = matterId
-    ? 'SELECT * FROM audit_ledger WHERE matter_id = $1 ORDER BY sequence_id ASC'
-    : 'SELECT * FROM audit_ledger ORDER BY sequence_id ASC';
-  const params = matterId ? [matterId] : [];
-  const rows = (await db.query(query, params)).rows;
-
-  let isValid = true;
-  for (let i = 1; i < rows.length; i++) {
-    const prev = rows[i - 1];
-    const curr = rows[i];
-    if (curr.previous_state_hash !== prev.current_state_hash) {
-      isValid = false;
-      break;
+  if (matterId) {
+    const rows = (await db.query(
+      'SELECT * FROM audit_ledger WHERE matter_id = $1 ORDER BY sequence_id ASC',
+      [matterId]
+    )).rows;
+    let isValid = true;
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i].previous_state_hash !== rows[i - 1].current_state_hash) {
+        isValid = false;
+        break;
+      }
     }
+    return { verified: isValid, valid: isValid, totalRecords: rows.length };
   }
 
-  return { verified: isValid, totalRecords: rows.length };
+  // When verifying entire audit ledger, check hash continuity per matter chain
+  const matterIdsRes = await db.query(
+    'SELECT DISTINCT matter_id FROM audit_ledger WHERE matter_id IS NOT NULL'
+  );
+  let isValid = true;
+  for (const m of matterIdsRes.rows) {
+    const mRows = (await db.query(
+      'SELECT * FROM audit_ledger WHERE matter_id = $1 ORDER BY sequence_id ASC',
+      [m.matter_id]
+    )).rows;
+    for (let i = 1; i < mRows.length; i++) {
+      if (mRows[i].previous_state_hash !== mRows[i - 1].current_state_hash) {
+        isValid = false;
+        break;
+      }
+    }
+    if (!isValid) break;
+  }
+
+  const allCountRes = await db.query('SELECT COUNT(*) as count FROM audit_ledger');
+  const totalRecords = parseInt(allCountRes.rows[0].count, 10);
+  return { verified: isValid, valid: isValid, totalRecords };
 }
 
 module.exports = {

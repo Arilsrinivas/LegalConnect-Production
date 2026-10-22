@@ -220,49 +220,111 @@ class LegalConnectApp {
           titleEl.textContent = `Citizen Legal Workspace: ${displayName} • ${refNo}`;
         }
       } else if (role === 'ADVOCATE') {
-        const isPending = user && (user.verificationStatus === 'PENDING' || (user.advocate && user.advocate.verification_status === 'PENDING'));
         const pendingContainer = document.getElementById('advocatePendingContainer');
+        const needsInfoContainer = document.getElementById('advocateNeedsInfoContainer');
+        const rejectedContainer = document.getElementById('advocateRejectedContainer');
+        const suspendedContainer = document.getElementById('advocateSuspendedContainer');
         const verifiedContainer = document.getElementById('advocateVerifiedContainer');
         const headerBadge = document.getElementById('verifiedAdvocateHeaderBadge');
 
-        if (isPending) {
-          if (pendingContainer) pendingContainer.style.display = 'block';
-          if (verifiedContainer) verifiedContainer.style.display = 'none';
-
-          // Populate submitted advocate information
-          const adv = user.advocate || {};
-          const pName = document.getElementById('pendingAdvFullName');
-          const pBar = document.getElementById('pendingAdvBarNo');
-          const pState = document.getElementById('pendingAdvBarState');
-          const pYear = document.getElementById('pendingAdvYear');
-          const pCourt = document.getElementById('pendingAdvPrimaryCourt');
-          const pEmail = document.getElementById('pendingAdvEmail');
-
-          if (pName) pName.textContent = user.fullName || 'Advocate';
-          if (pBar) pBar.textContent = adv.bar_enrolment_no || 'Pending Verification';
-          if (pState) pState.textContent = adv.bar_state || 'Karnataka';
-          if (pYear) pYear.textContent = adv.enrolment_date ? new Date(adv.enrolment_date).getFullYear() : (adv.enrolment_year || '2020');
-          if (pCourt) pCourt.textContent = adv.primary_court || 'High Court of Karnataka';
-          if (pEmail) pEmail.textContent = user.email || '—';
-
-          if (titleEl) {
-            titleEl.textContent = `Advocate Workspace: ${user.fullName} • Verification Pending`;
-          }
-        } else {
+        // Helper to hide all state panels before displaying active
+        const hideAllStatePanels = () => {
           if (pendingContainer) pendingContainer.style.display = 'none';
-          if (verifiedContainer) verifiedContainer.style.display = 'block';
+          if (needsInfoContainer) needsInfoContainer.style.display = 'none';
+          if (rejectedContainer) rejectedContainer.style.display = 'none';
+          if (suspendedContainer) suspendedContainer.style.display = 'none';
+          if (verifiedContainer) verifiedContainer.style.display = 'none';
+        };
 
-          if (user && headerBadge) {
-            headerBadge.textContent = `${user.fullName} • ${user.advocate?.bar_enrolment_no || 'Enrolled Advocate'} • KSBC Verified`;
+        hideAllStatePanels();
+
+        // Determine verification status from user or fetch latest profile
+        let status = (user && (user.verificationStatus || user.advocate?.verification_status)) || 'PENDING';
+
+        const updateAdvocateViewByStatus = (advData) => {
+          hideAllStatePanels();
+          const curStatus = (advData && (advData.verificationStatus || advData.verification_status)) || status;
+
+          if (curStatus === 'NEEDS_MORE_INFORMATION') {
+            if (needsInfoContainer) needsInfoContainer.style.display = 'block';
+            const msgEl = document.getElementById('needsInfoMessageText');
+            if (msgEl) {
+              msgEl.textContent = advData.missingInformation || advData.missing_information || 'Please upload official State Bar enrolment documentation to complete verification.';
+            }
+            this.loadResubmitVerificationDocs();
+            if (titleEl) {
+              titleEl.textContent = `Advocate Workspace: ${user ? user.fullName : 'Advocate'} • Action Required`;
+            }
+          } else if (curStatus === 'REJECTED') {
+            if (rejectedContainer) rejectedContainer.style.display = 'block';
+            const reasonEl = document.getElementById('rejectedReasonText');
+            if (reasonEl) {
+              reasonEl.textContent = advData.rejectionReason || advData.rejection_reason || 'Enrolment could not be authenticated against the Bar roll.';
+            }
+            if (titleEl) {
+              titleEl.textContent = `Advocate Workspace: ${user ? user.fullName : 'Advocate'} • Application Rejected`;
+            }
+          } else if (curStatus === 'SUSPENDED') {
+            if (suspendedContainer) suspendedContainer.style.display = 'block';
+            const suspEl = document.getElementById('suspendedNoticeText');
+            if (suspEl && (advData.rejectionReason || advData.rejection_reason)) {
+              suspEl.textContent = `Account suspended: ${advData.rejectionReason || advData.rejection_reason}`;
+            }
+            if (titleEl) {
+              titleEl.textContent = `Advocate Workspace: ${user ? user.fullName : 'Advocate'} • Suspended`;
+            }
+          } else if (curStatus === 'VERIFIED') {
+            if (verifiedContainer) verifiedContainer.style.display = 'block';
+            if (headerBadge) {
+              headerBadge.textContent = `${user ? user.fullName : 'Advocate'} • ${advData.barEnrolmentNo || advData.bar_enrolment_no || 'Enrolled Advocate'} • KSBC Verified`;
+            }
+            if (titleEl) {
+              titleEl.textContent = `Advocate Workspace • Bar Council Verified (${user ? user.fullName : 'Adv. Rajeshwari Hegde'})`;
+            }
+          } else {
+            // Default PENDING / PENDING_REVIEW / SUBMITTED / RESUBMITTED
+            if (pendingContainer) pendingContainer.style.display = 'block';
+            const pName = document.getElementById('pendingAdvFullName');
+            const pBar = document.getElementById('pendingAdvBarNo');
+            const pState = document.getElementById('pendingAdvBarState');
+            const pYear = document.getElementById('pendingAdvYear');
+            const pCourt = document.getElementById('pendingAdvPrimaryCourt');
+            const pEmail = document.getElementById('pendingAdvEmail');
+
+            if (pName) pName.textContent = user ? user.fullName : 'Advocate';
+            if (pBar) pBar.textContent = advData.barEnrolmentNo || advData.bar_enrolment_no || 'Pending Verification';
+            if (pState) pState.textContent = advData.barState || advData.bar_state || 'Karnataka';
+            if (pYear) pYear.textContent = advData.enrolmentYear || (advData.enrolment_date ? new Date(advData.enrolment_date).getFullYear() : '2020');
+            if (pCourt) pCourt.textContent = advData.primaryCourt || advData.primary_court || 'High Court of Karnataka';
+            if (pEmail) pEmail.textContent = user ? user.email : '—';
+
+            if (titleEl) {
+              titleEl.textContent = `Advocate Workspace: ${user ? user.fullName : 'Advocate'} • Verification Pending`;
+            }
           }
-          if (titleEl) {
-            titleEl.textContent = `Advocate Workspace • Bar Council Verified (${user ? user.fullName : 'Adv. Rajeshwari Hegde'})`;
-          }
+        };
+
+        // If authenticated advocate, fetch fresh profile from backend
+        if (user && window.api && typeof window.api.getMyAdvocateProfile === 'function') {
+          window.api.getMyAdvocateProfile()
+            .then(profile => {
+              if (profile) {
+                user.verificationStatus = profile.verificationStatus;
+                user.advocate = profile;
+                updateAdvocateViewByStatus(profile);
+              }
+            })
+            .catch(() => {
+              updateAdvocateViewByStatus(user.advocate || {});
+            });
+        } else {
+          updateAdvocateViewByStatus(user?.advocate || {});
         }
       } else if (role === 'ADMIN') {
         if (titleEl) {
           titleEl.textContent = `Compliance & Regulatory Console • ${user ? user.fullName : 'Administrator'}`;
         }
+        this.loadAdminAdvocates();
       } else if (role === 'SME') {
         if (titleEl) {
           titleEl.textContent = 'SME Corporate Legal Operations';
@@ -1280,7 +1342,7 @@ class LegalConnectApp {
     }
   }
 
-  renderAdvocates(courtOverride) {
+  async renderAdvocates(courtOverride) {
     const listEl = document.getElementById('advocateDirectoryList');
     if (!listEl) return;
 
@@ -1298,17 +1360,37 @@ class LegalConnectApp {
     const availVal = availSelect ? availSelect.value : '';
     const modeVal = modeSelect ? modeSelect.value : '';
 
-    let filtered = this.advocates.filter(adv => {
+    let advocateRecords = this.advocates || [];
+
+    // Attempt live fetch from verified API endpoint
+    if (window.api && typeof window.api.listAdvocates === 'function') {
+      try {
+        const queryParams = {};
+        if (courtVal) queryParams.court = courtVal;
+        if (practiceVal) queryParams.practiceArea = practiceVal;
+        if (langVal) queryParams.language = langVal;
+        if (availVal) queryParams.availability = 'true';
+
+        const apiAdvocates = await window.api.listAdvocates(queryParams);
+        if (Array.isArray(apiAdvocates) && apiAdvocates.length > 0) {
+          advocateRecords = apiAdvocates;
+        }
+      } catch (err) {
+        console.warn('[Directory] Using cached advocates list:', err.message);
+      }
+    }
+
+    let filtered = advocateRecords.filter(adv => {
       // Court filter
       if (courtVal) {
         const cLower = courtVal.toLowerCase();
-        const inPrimary = adv.primaryCourt.toLowerCase().includes(cLower);
+        const inPrimary = (adv.primaryCourt || '').toLowerCase().includes(cLower);
         const inAdmitted = adv.admittedCourts && adv.admittedCourts.some(c => c.toLowerCase().includes(cLower));
         if (!inPrimary && !inAdmitted) return false;
       }
       // Practice area filter
       if (practiceVal) {
-        const matchesPractice = adv.practiceAreas.some(p =>
+        const matchesPractice = (adv.practiceAreas || []).some(p =>
           p.toUpperCase() === practiceVal.toUpperCase() ||
           p.replace(/_/g, ' ').toLowerCase().includes(practiceVal.toLowerCase())
         );
@@ -1316,14 +1398,14 @@ class LegalConnectApp {
       }
       // Language filter
       if (langVal) {
-        const matchesLang = adv.languagesSpoken.some(l => l.toLowerCase() === langVal.toLowerCase());
+        const matchesLang = (adv.languagesSpoken || []).some(l => l.toLowerCase() === langVal.toLowerCase());
         if (!matchesLang) return false;
       }
       // Availability filter
       if (availVal) {
         const advAvail = (adv.availability || '').toLowerCase();
-        if (availVal === 'tomorrow' && !advAvail.includes('tomorrow')) return false;
-        if (availVal === 'week' && !advAvail.includes('week') && !advAvail.includes('tomorrow')) return false;
+        if (availVal === 'tomorrow' && !advAvail.includes('tomorrow') && adv.isAcceptingMatters === false) return false;
+        if (availVal === 'week' && !advAvail.includes('week') && !advAvail.includes('tomorrow') && adv.isAcceptingMatters === false) return false;
       }
       // Consultation mode filter
       if (modeVal) {
@@ -1360,9 +1442,10 @@ class LegalConnectApp {
     const scheduleBtnText = window.I18n ? window.I18n.t('schedule_consultation_btn') : 'Schedule consultation';
 
     for (const adv of filtered) {
-      const yearsOfPractice = currentYear - adv.enrolmentYear;
-      const practiceFormatted = adv.practiceAreas.map(p => p.replace(/_/g, ' ')).join(', ');
-      const languagesFormatted = adv.languagesSpoken.join(', ');
+      const enrYear = adv.enrolmentYear || (adv.enrolmentDate ? new Date(adv.enrolmentDate).getFullYear() : 2020);
+      const yearsOfPractice = currentYear - enrYear;
+      const practiceFormatted = (adv.practiceAreas || ['General Practice']).map(p => p.replace(/_/g, ' ')).join(', ');
+      const languagesFormatted = (adv.languagesSpoken || ['English']).join(', ');
       const nextSlot = adv.nextAvailableSlot || 'Contact for slot';
       const modesFormatted = (adv.consultationModes || ['In-Person Chamber', 'Virtual Video']).join(' • ');
 
@@ -1373,12 +1456,12 @@ class LegalConnectApp {
           <div class="advocate-card-header">
             <div>
               <div class="advocate-name">${adv.fullName}</div>
-              <div class="advocate-bar">${yearsOfPractice} years practice • Enrolled ${adv.enrolmentYear} (${adv.barState}) • ${adv.barEnrolmentNo}</div>
+              <div class="advocate-bar">${yearsOfPractice} years practice • Enrolled ${enrYear} (${adv.barState || 'Karnataka'}) • ${adv.barEnrolmentNo || 'Bar Council Enrolled'}</div>
             </div>
             <span class="badge badge-emerald" data-i18n="bar_verified_badge" title="State Bar Council Enrolment Verified">${verifiedBadgeText}</span>
           </div>
           <div class="advocate-details">
-            <div style="margin-bottom: 5px;"><strong>Primary Court:</strong> ${adv.primaryCourt}</div>
+            <div style="margin-bottom: 5px;"><strong>Primary Court:</strong> ${adv.primaryCourt || 'High Court of Karnataka'}</div>
             <div style="margin-bottom: 5px;"><strong>Practice Areas:</strong> ${practiceFormatted}</div>
             <div style="margin-bottom: 8px;"><strong>Languages:</strong> ${languagesFormatted}</div>
             <div class="advocate-meta-tags">
@@ -1391,8 +1474,11 @@ class LegalConnectApp {
             </div>
           </div>
         </div>
-        <div class="advocate-card-actions">
-          <button class="btn btn-primary btn-sm schedule-consultation-btn" style="width: 100%;" onclick="window.app.openBookingModal('${adv.id}')" data-i18n="schedule_consultation_btn">
+        <div class="advocate-card-actions" style="display: flex; gap: 8px;">
+          <button class="btn btn-secondary btn-sm" style="flex: 1;" onclick="window.app.openAdvocateProfileModal('${adv.id}')">
+            View Profile
+          </button>
+          <button class="btn btn-primary btn-sm schedule-consultation-btn" style="flex: 1;" onclick="window.app.openBookingModal('${adv.id}')" data-i18n="schedule_consultation_btn">
             ${scheduleBtnText}
           </button>
         </div>
@@ -1656,20 +1742,336 @@ class LegalConnectApp {
     }
   }
 
-  verifyAdvocate(advId, status) {
-    const statusBadge = document.getElementById('pendingAdvStatus');
-    const row = document.getElementById('pendingAdvRow');
-    if (statusBadge && row) {
-      if (status === 'VERIFIED') {
-        statusBadge.className = 'badge badge-emerald';
-        statusBadge.textContent = 'VERIFIED';
-        row.querySelector('td:last-child').innerHTML = '<span style="font-size: 12px; color: #059669;">Approved by Admin</span>';
-      } else {
-        statusBadge.className = 'badge badge-crimson';
-        statusBadge.textContent = 'REJECTED';
-        row.querySelector('td:last-child').innerHTML = '<span style="font-size: 12px; color: #DC2626;">Rejected</span>';
+  async loadAdminAdvocates() {
+    const tbody = document.getElementById('advocateVerificationBody');
+    if (!tbody) return;
+
+    const filterSelect = document.getElementById('adminAdvocateStatusFilter');
+    const status = filterSelect ? filterSelect.value : 'ALL';
+
+    if (!window.api.getToken()) {
+      tbody.innerHTML = `
+        <tr>
+          <td><strong>Adv. Rajesh V. Hegde</strong><div style="font-size: 11px; color: #64748B;">rajesh.hegde@karbar.in</div></td>
+          <td><span style="font-family: var(--font-mono); font-size: 12px;">KAR/1842/2012</span></td>
+          <td>Karnataka<div style="font-size: 11px; color: #64748B;">High Court of Karnataka</div></td>
+          <td><span class="badge badge-amber">PENDING_REVIEW</span></td>
+          <td><span class="badge badge-navy" style="font-size: 11px;">2 Docs</span></td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-secondary btn-sm" onclick="window.app.showToast('Please sign in as Admin to review applications')">Review</button>
+            </div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    try {
+      const list = await window.api.listAdminAdvocates({ status });
+      tbody.innerHTML = '';
+
+      if (!Array.isArray(list) || list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 24px; color: #64748B;">No advocate applications found for status: <strong>${status}</strong></td></tr>`;
+        return;
       }
+
+      list.forEach(adv => {
+        const tr = document.createElement('tr');
+        const badgeClass = adv.verificationStatus === 'VERIFIED'
+          ? 'badge-emerald'
+          : (adv.verificationStatus === 'REJECTED' || adv.verificationStatus === 'SUSPENDED' ? 'badge-crimson' : 'badge-amber');
+
+        const docsCount = adv.documentsCount || 0;
+        const docsBadge = docsCount > 0
+          ? `<span class="badge badge-navy" style="font-size: 11px;">${docsCount} Doc${docsCount > 1 ? 's' : ''}</span>`
+          : `<span style="font-size: 11px; color: #94A3B8;">0 Docs</span>`;
+
+        tr.innerHTML = `
+          <td><strong>${adv.fullName}</strong><div style="font-size: 11px; color: #64748B;">${adv.email}</div></td>
+          <td><span style="font-family: var(--font-mono); font-size: 12px;">${adv.barEnrolmentNo || '—'}</span></td>
+          <td>${adv.barState || 'Karnataka'}<div style="font-size: 11px; color: #64748B;">${adv.primaryCourt || '—'}</div></td>
+          <td><span class="badge ${badgeClass}">${adv.verificationStatus}</span></td>
+          <td>${docsBadge}</td>
+          <td>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-secondary btn-sm" onclick="window.app.openAdminAdvocateReviewModal('${adv.id}')">Review</button>
+              ${adv.verificationStatus !== 'VERIFIED' ? `<button class="btn btn-emerald btn-sm" onclick="window.app.verifyAdvocate('${adv.id}', 'VERIFIED')">Approve</button>` : ''}
+              ${adv.verificationStatus !== 'REJECTED' ? `<button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.openAdminActionModal('REJECT', '${adv.id}')">Reject</button>` : ''}
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      console.warn('[Admin] loadAdminAdvocates failed:', err.message);
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 20px; color: #DC2626;">Failed to load advocate applications: ${err.message}</td></tr>`;
+    }
+  }
+
+  async openAdminAdvocateReviewModal(advocateId) {
+    this.activeReviewAdvocateId = advocateId;
+    const modal = document.getElementById('adminAdvocateReviewModal');
+    const loading = document.getElementById('reviewDetailsLoading');
+    const content = document.getElementById('reviewDetailsContent');
+
+    if (!modal) return;
+    modal.classList.add('active');
+    if (loading) loading.style.display = 'block';
+    if (content) content.style.display = 'none';
+
+    try {
+      const data = await window.api.getAdminAdvocateDetails(advocateId);
+      const adv = data.advocate;
+      const docs = data.documents || [];
+      const events = data.events || [];
+
+      document.getElementById('reviewAdvName').textContent = adv.fullName;
+      document.getElementById('reviewAdvContact').textContent = `${adv.email} • ${adv.phoneMasked || ''}`;
+      const statusBadge = document.getElementById('reviewAdvStatusBadge');
+      statusBadge.textContent = adv.verificationStatus;
+      statusBadge.className = 'badge ' + (adv.verificationStatus === 'VERIFIED' ? 'badge-emerald' : (adv.verificationStatus === 'REJECTED' ? 'badge-crimson' : 'badge-amber'));
+
+      document.getElementById('reviewAdvBarNo').textContent = adv.barEnrolmentNo || '—';
+      document.getElementById('reviewAdvBarState').textContent = adv.barState || 'Karnataka';
+      document.getElementById('reviewAdvEnrolmentDate').textContent = adv.enrolmentDate ? adv.enrolmentDate.split('T')[0] : (adv.enrolmentYear || '—');
+      document.getElementById('reviewAdvPrimaryCourt').textContent = adv.primaryCourt || '—';
+      document.getElementById('reviewAdvAdmittedCourts').textContent = (adv.admittedCourts && adv.admittedCourts.length) ? adv.admittedCourts.join(', ') : '—';
+      document.getElementById('reviewAdvDegrees').textContent = (adv.academicDegrees && adv.academicDegrees.length) ? adv.academicDegrees.join(', ') : 'LL.B';
+      document.getElementById('reviewAdvPracticeAreas').textContent = (adv.practiceAreas && adv.practiceAreas.length) ? adv.practiceAreas.map(p => p.replace(/_/g, ' ')).join(', ') : 'General Practice';
+      document.getElementById('reviewAdvLanguages').textContent = (adv.languagesSpoken && adv.languagesSpoken.length) ? adv.languagesSpoken.join(', ') : 'English';
+
+      // Render documents
+      const docsContainer = document.getElementById('reviewDocsList');
+      if (docs.length === 0) {
+        docsContainer.innerHTML = '<div style="padding: 12px; color: #64748B; font-size: 12px;">No verification documents uploaded yet.</div>';
+      } else {
+        docsContainer.innerHTML = docs.map(d => `
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid #F1F5F9; font-size: 12px;">
+            <div>
+              <strong>${d.documentType.replace(/_/g, ' ')}</strong>: ${d.fileName}
+              <div style="font-size: 11px; color: #64748B; font-family: var(--font-mono);">SHA-256: ${d.sha256Hex ? d.sha256Hex.slice(0, 16) + '…' : 'Verified'} • ${(d.fileSizeBytes / 1024).toFixed(1)} KB</div>
+            </div>
+            <a href="/admin/advocates/${advocateId}/documents/${d.id}" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration: none;">View Document ↗</a>
+          </div>
+        `).join('');
+      }
+
+      // Render events audit timeline
+      const eventsContainer = document.getElementById('reviewEventsTimeline');
+      if (events.length === 0) {
+        eventsContainer.innerHTML = '<div style="color: #64748B;">No prior verification transitions recorded.</div>';
+      } else {
+        eventsContainer.innerHTML = events.map(e => `
+          <div style="margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #E2E8F0;">
+            <strong style="color: #0B192C;">${e.newStatus}</strong>
+            <span style="color: #64748B;"> by ${e.actorName || 'User'} at ${new Date(e.createdAt).toLocaleString()}</span>
+            ${e.notes ? `<div style="color: #475569; font-style: italic; margin-top: 2px;">"${e.notes}"</div>` : ''}
+          </div>
+        `).join('');
+      }
+
+      if (loading) loading.style.display = 'none';
+      if (content) content.style.display = 'block';
+    } catch (err) {
+      console.error('[Admin] openAdminAdvocateReviewModal failed:', err);
+      if (loading) loading.innerHTML = `<div style="color: #DC2626;">Failed to load dossier: ${err.message}</div>`;
+    }
+  }
+
+  closeAdminAdvocateReviewModal() {
+    const modal = document.getElementById('adminAdvocateReviewModal');
+    if (modal) modal.classList.remove('active');
+    this.activeReviewAdvocateId = null;
+  }
+
+  openAdminActionModal(actionType, targetAdvId) {
+    this.currentAdminAction = actionType;
+    if (targetAdvId) this.activeReviewAdvocateId = targetAdvId;
+    const modal = document.getElementById('adminAdvocateActionModal');
+    const title = document.getElementById('actionModalTitle');
+    const label = document.getElementById('actionInputLabel');
+    const input = document.getElementById('actionInputText');
+
+    if (!modal) return;
+    input.value = '';
+
+    if (actionType === 'REJECT') {
+      title.textContent = 'Reject Advocate Application';
+      label.textContent = 'Structured Rejection Reason (Mandatory under Rule 36)';
+      input.placeholder = 'State specific reason (e.g. Bar enrolment number not found on State roll; name mismatch)...';
+    } else if (actionType === 'REQUEST_INFO') {
+      title.textContent = 'Request Additional Information / Documents';
+      label.textContent = 'Missing Particulars / Requested Documentation (Mandatory)';
+      input.placeholder = 'Specify missing items (e.g. Please provide a clear color scan of your Bar identity card)...';
+    } else if (actionType === 'SUSPEND') {
+      title.textContent = 'Suspend Advocate Account';
+      label.textContent = 'Suspension Reason';
+      input.placeholder = 'Specify reason for account suspension...';
+    }
+
+    modal.classList.add('active');
+  }
+
+  closeAdminAdvocateActionModal() {
+    const modal = document.getElementById('adminAdvocateActionModal');
+    if (modal) modal.classList.remove('active');
+    this.currentAdminAction = null;
+  }
+
+  async handleAdminApproveAdvocate() {
+    if (!this.activeReviewAdvocateId) return;
+    try {
+      await window.api.approveAdvocate(this.activeReviewAdvocateId);
+      this.showToast('Advocate credentials successfully verified and published to directory.');
+      this.closeAdminAdvocateReviewModal();
+      this.loadAdminAdvocates();
+    } catch (err) {
+      this.showToast(`Approval failed: ${err.message}`);
+    }
+  }
+
+  async submitAdminAdvocateAction() {
+    const advocateId = this.activeReviewAdvocateId;
+    const action = this.currentAdminAction;
+    const text = document.getElementById('actionInputText')?.value.trim();
+
+    if (!advocateId || !action) return;
+    if (!text && (action === 'REJECT' || action === 'REQUEST_INFO')) {
+      alert('A structured explanation is strictly mandatory.');
+      return;
+    }
+
+    try {
+      if (action === 'REJECT') {
+        await window.api.rejectAdvocate(advocateId, { reason: text });
+        this.showToast('Advocate application rejected.');
+      } else if (action === 'REQUEST_INFO') {
+        await window.api.requestAdvocateInformation(advocateId, { missingInformation: text });
+        this.showToast('More information requested from applicant.');
+      } else if (action === 'SUSPEND') {
+        await window.api.suspendAdvocate(advocateId, { reason: text });
+        this.showToast('Advocate account suspended.');
+      }
+
+      this.closeAdminAdvocateActionModal();
+      this.closeAdminAdvocateReviewModal();
+      this.loadAdminAdvocates();
+    } catch (err) {
+      this.showToast(`Action failed: ${err.message}`);
+    }
+  }
+
+  async verifyAdvocate(advId, status) {
+    try {
+      await window.api.setAdvocateVerification(advId, { status });
       this.showToast(`Advocate enrolment status updated: ${status}`);
+      this.loadAdminAdvocates();
+    } catch (err) {
+      this.showToast(`Verification update failed: ${err.message}`);
+    }
+  }
+
+  async handleUploadVerificationDoc() {
+    const fileInput = document.getElementById('resubmitDocFile');
+    const docTypeSelect = document.getElementById('resubmitDocType');
+    const file = fileInput?.files?.[0];
+    const docType = docTypeSelect?.value || 'BAR_COUNCIL_ID';
+
+    if (!file) {
+      this.showToast('Please select a file to upload (.pdf, .jpg, .png)');
+      return;
+    }
+
+    try {
+      await window.api.uploadVerificationDocument(file, docType);
+      this.showToast('Verification document uploaded to Evidence Vault.');
+      if (fileInput) fileInput.value = '';
+      this.loadResubmitVerificationDocs();
+    } catch (err) {
+      this.showToast(`Upload failed: ${err.message}`);
+    }
+  }
+
+  async loadResubmitVerificationDocs() {
+    const container = document.getElementById('resubmitUploadedDocsList');
+    if (!container) return;
+
+    try {
+      const docs = await window.api.listMyVerificationDocuments();
+      if (!Array.isArray(docs) || docs.length === 0) {
+        container.innerHTML = '<div style="font-size: 12px; color: #64748B;">No documents currently uploaded.</div>';
+        return;
+      }
+
+      container.innerHTML = `
+        <div style="font-size: 12px; font-weight: 600; color: #0B192C; margin-bottom: 6px;">Uploaded Verification Documents:</div>
+        <div style="border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; background: #FFFFFF;">
+          ${docs.map(d => `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #F1F5F9; font-size: 12px;">
+              <div>
+                <strong>${d.documentType.replace(/_/g, ' ')}</strong>: ${d.fileName}
+                <span style="font-size: 11px; color: #64748B; font-family: var(--font-mono); margin-left: 8px;">SHA-256: ${d.sha256Hex ? d.sha256Hex.slice(0, 12) + '…' : 'Verified'}</span>
+              </div>
+              <span class="badge badge-emerald" style="font-size: 10px;">Vault Stored</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (err) {
+      console.warn('[Advocate] loadResubmitVerificationDocs note:', err.message);
+    }
+  }
+
+  async handleResubmitApplication() {
+    const btn = document.getElementById('resubmitAppBtn');
+    if (btn) btn.disabled = true;
+
+    try {
+      await window.api.submitAdvocateVerificationApplication();
+      this.showToast('Application resubmitted for compliance review.');
+      this.switchRole('ADVOCATE');
+    } catch (err) {
+      this.showToast(`Resubmission failed: ${err.message}`);
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async openAdvocateProfileModal(advocateId) {
+    this.activeProfileAdvocateId = advocateId;
+    const modal = document.getElementById('advocateProfileModal');
+    if (!modal) return;
+
+    try {
+      const adv = await window.api.getAdvocate(advocateId);
+      document.getElementById('profileModalAdvName').textContent = adv.fullName;
+      const yr = adv.enrolmentYear || (adv.enrolmentDate ? new Date(adv.enrolmentDate).getFullYear() : 2020);
+      const practiceYears = 2026 - yr;
+      document.getElementById('profileModalBarDetails').textContent = `${practiceYears} Years Practice • Enrolled ${yr} (${adv.barState}) • ${adv.barEnrolmentNo}`;
+      document.getElementById('profileModalYears').textContent = `${practiceYears} Years Bar Experience`;
+      document.getElementById('profileModalCourt').textContent = adv.primaryCourt || 'High Court of Karnataka';
+      document.getElementById('profileModalAdmitted').textContent = (adv.admittedCourts && adv.admittedCourts.length) ? adv.admittedCourts.join(', ') : adv.primaryCourt;
+      document.getElementById('profileModalPractice').textContent = (adv.practiceAreas && adv.practiceAreas.length) ? adv.practiceAreas.map(p => p.replace(/_/g, ' ')).join(', ') : 'Civil & Commercial Disputes';
+      document.getElementById('profileModalLanguages').textContent = (adv.languagesSpoken && adv.languagesSpoken.length) ? adv.languagesSpoken.join(', ') : 'English';
+      document.getElementById('profileModalDegrees').textContent = (adv.academicDegrees && adv.academicDegrees.length) ? adv.academicDegrees.join(', ') : 'LL.B';
+
+      modal.classList.add('active');
+    } catch (err) {
+      this.showToast(`Unable to load advocate profile: ${err.message}`);
+    }
+  }
+
+  closeAdvocateProfileModal() {
+    const modal = document.getElementById('advocateProfileModal');
+    if (modal) modal.classList.remove('active');
+    this.activeProfileAdvocateId = null;
+  }
+
+  openBookingFromProfile() {
+    const advId = this.activeProfileAdvocateId;
+    this.closeAdvocateProfileModal();
+    if (advId) {
+      this.openBookingModal(advId);
     }
   }
 
@@ -2078,7 +2480,14 @@ class LegalConnectApp {
         languagesSpoken,
         preferredLanguage
       });
-      const user = res.user || window.api.currentUser;
+      const certFileInput = document.getElementById('advCertificateFile');
+      if (certFileInput && certFileInput.files && certFileInput.files[0]) {
+        try {
+          await window.api.uploadVerificationDocument(certFileInput.files[0], 'ENROLMENT_CERTIFICATE');
+        } catch (uploadErr) {
+          console.warn('[Advocate Register] Document upload note:', uploadErr.message);
+        }
+      }
 
       this.closeAdvocateRegisterModal();
       this.updateAuthUI();

@@ -1399,6 +1399,113 @@
         </div>
       </div>
 
+      <!-- Advocate Needs More Information Container -->
+      <div class="card advocate-pending-card" id="advocateNeedsInfoContainer" style="display: none; border-top: 4px solid #D97706;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Action Required • Additional Information Requested</h2>
+            <div class="card-subtitle">Compliance review requires additional documentation or updated particulars to complete verification.</div>
+          </div>
+          <span class="badge badge-amber" id="needsInfoBadge">NEEDS MORE INFORMATION</span>
+        </div>
+
+        <div class="pending-notice-box" style="background-color: #FEF3C7; border: 1px solid #FCD34D;">
+          <div class="pending-icon-wrap" style="color: #D97706;">⚠️</div>
+          <div class="pending-notice-content">
+            <h4 class="pending-notice-title" style="color: #92400E;">Administrator Review Feedback</h4>
+            <p class="pending-notice-desc" id="needsInfoMessageText" style="color: #78350F; font-weight: 500;">
+              Please provide a clear scan of your official Bar Council Certificate and confirm your enrolled court forum.
+            </p>
+          </div>
+        </div>
+
+        <!-- Document Upload & Resubmission Form -->
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 20px; margin-top: 20px;">
+          <h3 style="font-size: 15px; font-weight: 700; color: #0B192C; margin-bottom: 12px;">Upload Requested Verification Documents</h3>
+          <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 16px;">
+            <div>
+              <label class="form-label" for="resubmitDocType">Document Type</label>
+              <select class="form-select" id="resubmitDocType">
+                <option value="BAR_COUNCIL_ID">State Bar Council Identity Card</option>
+                <option value="ENROLMENT_CERTIFICATE">Bar Council Enrolment Certificate</option>
+                <option value="DEGREE_CERTIFICATE">Law Degree (LL.B / LL.M) Certificate</option>
+                <option value="IDENTITY_PROOF">Government Identity Proof</option>
+                <option value="OTHER">Other Clarification Document</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="resubmitDocFile">Select File (.pdf, .jpg, .png)</label>
+              <input type="file" class="form-input" id="resubmitDocFile" accept=".pdf,.jpg,.jpeg,.png">
+            </div>
+            <div>
+              <button type="button" class="btn btn-secondary" onclick="window.app.handleUploadVerificationDoc()">Upload Document</button>
+            </div>
+          </div>
+
+          <div id="resubmitUploadedDocsList" style="margin-top: 12px;"></div>
+
+          <div style="margin-top: 20px; border-top: 1px solid #E2E8F0; padding-top: 16px;">
+            <button type="button" class="btn btn-primary" id="resubmitAppBtn" onclick="window.app.handleResubmitApplication()">
+              Resubmit Application for Compliance Review →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advocate Rejected Container -->
+      <div class="card advocate-pending-card" id="advocateRejectedContainer" style="display: none; border-top: 4px solid #DC2626;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Enrolment Verification Rejected</h2>
+            <div class="card-subtitle">Your advocate application could not be verified against the official State Bar Council roll.</div>
+          </div>
+          <span class="badge badge-crimson">REJECTED</span>
+        </div>
+
+        <div class="pending-notice-box" style="background-color: #FEE2E2; border: 1px solid #FCA5A5;">
+          <div class="pending-icon-wrap" style="color: #DC2626;">✕</div>
+          <div class="pending-notice-content">
+            <h4 class="pending-notice-title" style="color: #991B1B;">Reason for Rejection</h4>
+            <p class="pending-notice-desc" id="rejectedReasonText" style="color: #7F1D1D; font-weight: 500;">
+              Enrolment number could not be authenticated against the official State Bar registry.
+            </p>
+            <p class="pending-notice-sub" style="color: #991B1B;">
+              If you believe this determination was made in error or if your enrolment records were recently updated by your State Bar Council, please contact the Bar Council desk or re-apply with valid credentials.
+            </p>
+          </div>
+        </div>
+
+        <div class="pending-actions-row">
+          <button type="button" class="btn btn-secondary" onclick="window.app.handleLogout()">Sign Out</button>
+          <button type="button" class="btn btn-primary" onclick="window.app.contactSupport()">Appeal / Contact Desk</button>
+        </div>
+      </div>
+
+      <!-- Advocate Suspended Container -->
+      <div class="card advocate-pending-card" id="advocateSuspendedContainer" style="display: none; border-top: 4px solid #4B5563;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Practitioner Account Suspended</h2>
+            <div class="card-subtitle">Your advocate account and directory listing have been temporarily suspended.</div>
+          </div>
+          <span class="badge badge-navy">SUSPENDED</span>
+        </div>
+
+        <div class="pending-notice-box" style="background-color: #F3F4F6; border: 1px solid #D1D5DB;">
+          <div class="pending-icon-wrap">🔒</div>
+          <div class="pending-notice-content">
+            <h4 class="pending-notice-title">Compliance Suspension Notice</h4>
+            <p class="pending-notice-desc" id="suspendedNoticeText">
+              Access to practitioner tools and client matching has been restricted by platform administration.
+            </p>
+          </div>
+        </div>
+
+        <div class="pending-actions-row">
+          <button type="button" class="btn btn-secondary" onclick="window.app.handleLogout()">Sign Out</button>
+        </div>
+      </div>
+
       <!-- Verified Advocate Container (shown when VERIFIED or in demo mode) -->
       <div id="advocateVerifiedContainer">
         <div class="card">
@@ -1799,7 +1906,18 @@
                 Verify state bar enrolment certificates under Bar Council of India guidelines.
               </div>
             </div>
-            <span class="badge badge-navy">Rule 36 Compliance Gate</span>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <select class="form-select" id="adminAdvocateStatusFilter" style="width: auto; padding: 4px 10px; font-size: 12px;" onchange="window.app.loadAdminAdvocates()">
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING" selected>Pending Review</option>
+                <option value="NEEDS_MORE_INFORMATION">Needs More Info</option>
+                <option value="VERIFIED">Verified</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="SUSPENDED">Suspended</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" onclick="window.app.loadAdminAdvocates()" title="Refresh Queue">⟳ Refresh</button>
+              <span class="badge badge-navy">Rule 36 Gate</span>
+            </div>
           </div>
 
           <div class="table-responsive">
@@ -1808,35 +1926,15 @@
                 <tr>
                   <th>Advocate Name</th>
                   <th>Bar Enrolment No</th>
-                  <th>Enrolment State</th>
+                  <th>State & Court</th>
                   <th>Status</th>
+                  <th>Documents</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="advocateVerificationBody">
                 <tr>
-                  <td><strong>Adv. Rajeshwari Hegde</strong></td>
-                  <td>KAR/1420/2012</td>
-                  <td>Karnataka</td>
-                  <td><span class="badge badge-emerald">VERIFIED</span></td>
-                  <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
-                </tr>
-                <tr>
-                  <td><strong>Adv. Venkatesh Prasad</strong></td>
-                  <td>KAR/0984/2015</td>
-                  <td>Karnataka</td>
-                  <td><span class="badge badge-emerald">VERIFIED</span></td>
-                  <td><span style="font-size: 12px; color: #059669;">Certificate Confirmed</span></td>
-                </tr>
-                <tr id="pendingAdvRow">
-                  <td><strong>Adv. Suresh Kumar</strong></td>
-                  <td>KAR/3104/2021</td>
-                  <td>Karnataka</td>
-                  <td><span class="badge badge-amber" id="pendingAdvStatus">PENDING_REVIEW</span></td>
-                  <td>
-                    <button class="btn btn-emerald btn-sm" onclick="window.app.verifyAdvocate('adv-pending-1', 'VERIFIED')">Approve</button>
-                    <button class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.verifyAdvocate('adv-pending-1', 'REJECTED')">Reject</button>
-                  </td>
+                  <td colspan="6" style="text-align: center; padding: 20px; color: #64748B;">Loading advocate verification queue…</td>
                 </tr>
               </tbody>
             </table>
@@ -2369,6 +2467,17 @@
                 <option value="hi">हिंदी (HI)</option>
               </select>
             </div>
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="form-label" for="advCertificateFile">Bar Council Enrolment Certificate / State Bar ID (Optional for Initial Submission)</label>
+            <input type="file" class="form-input" id="advCertificateFile" accept=".pdf,.jpg,.jpeg,.png">
+            <span style="font-size: 11px; color: #64748B;">Upload your official Bar Council certificate or identity card for accelerated verification. Stored privately in Evidence Vault.</span>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="checkbox-label" style="font-size: 12px; color: #475569; display: flex; align-items: flex-start; gap: 8px;">
+              <input type="checkbox" id="advDeclarationCheck" required checked style="margin-top: 3px;">
+              <span>I formally declare that I am an enrolled practicing advocate and all professional details submitted herein are true and accurate under Bar Council of India standards.</span>
+            </label>
           </div>
 
           <button type="submit" class="btn btn-primary btn-block" id="advocateRegisterSubmitBtn" data-i18n="submit_advocate_app_btn">
@@ -2381,6 +2490,128 @@
             <span data-i18n="already_have_account">Already have an account?</span>
             <button type="button" class="auth-switch-link" onclick="window.app.switchToLogin()" data-i18n="sign_in">Sign In</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Advocate Review Modal -->
+  <div class="modal-overlay" id="adminAdvocateReviewModal">
+    <div class="modal-dialog modal-auth-dialog-lg" style="max-width: 760px; max-height: 90vh; overflow-y: auto;" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="reviewModalTitle">Advocate Verification Dossier</h3>
+          <div class="modal-subtext" id="reviewModalSubtitle">Bar Council of India Rule 36 Compliance Review</div>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="window.app.closeAdminAdvocateReviewModal()">✕</button>
+      </div>
+
+      <div class="modal-body" id="reviewModalBody" style="padding: 20px;">
+        <div id="reviewDetailsLoading" style="text-align: center; padding: 30px; color: #64748B;">Loading dossier…</div>
+        <div id="reviewDetailsContent" style="display: none;">
+          <!-- Basic particulars -->
+          <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+              <div>
+                <h4 style="font-size: 16px; font-weight: 700; color: #0B192C; margin: 0;" id="reviewAdvName">Advocate Name</h4>
+                <div style="font-size: 12px; color: #64748B; margin-top: 2px;" id="reviewAdvContact">email • phone</div>
+              </div>
+              <span class="badge" id="reviewAdvStatusBadge">STATUS</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; font-size: 12.5px;">
+              <div><strong style="color: #64748B;">Bar Enrolment:</strong> <div id="reviewAdvBarNo">—</div></div>
+              <div><strong style="color: #64748B;">State Bar:</strong> <div id="reviewAdvBarState">—</div></div>
+              <div><strong style="color: #64748B;">Enrolment Date:</strong> <div id="reviewAdvEnrolmentDate">—</div></div>
+              <div><strong style="color: #64748B;">Primary Court:</strong> <div id="reviewAdvPrimaryCourt">—</div></div>
+              <div><strong style="color: #64748B;">Admitted Courts:</strong> <div id="reviewAdvAdmittedCourts">—</div></div>
+              <div><strong style="color: #64748B;">Degrees:</strong> <div id="reviewAdvDegrees">—</div></div>
+              <div style="grid-column: span 2;"><strong style="color: #64748B;">Practice Areas:</strong> <div id="reviewAdvPracticeAreas">—</div></div>
+              <div><strong style="color: #64748B;">Languages:</strong> <div id="reviewAdvLanguages">—</div></div>
+            </div>
+          </div>
+
+          <!-- Uploaded Verification Documents -->
+          <div style="margin-bottom: 16px;">
+            <h4 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 8px;">Private Verification Documents (Vault)</h4>
+            <div id="reviewDocsList" style="border: 1px solid #E2E8F0; border-radius: 6px; overflow: hidden;">
+              <div style="padding: 12px; color: #64748B; font-size: 12px;">No documents attached.</div>
+            </div>
+          </div>
+
+          <!-- Verification Events Audit Timeline -->
+          <div style="margin-bottom: 20px;">
+            <h4 style="font-size: 14px; font-weight: 700; color: #0B192C; margin-bottom: 8px;">Verification Audit Trail</h4>
+            <div id="reviewEventsTimeline" style="font-size: 12px; max-height: 140px; overflow-y: auto; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px; background: #FAFAFA;">
+              <div>No events recorded.</div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid #E2E8F0; padding-top: 16px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.app.openAdminActionModal('REQUEST_INFO')">Request More Info</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="color: #DC2626;" onclick="window.app.openAdminActionModal('REJECT')">Reject</button>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="window.app.handleAdminApproveAdvocate()">Approve Verification</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Advocate Action Modal (Rejection / Info Request) -->
+  <div class="modal-overlay" id="adminAdvocateActionModal">
+    <div class="modal-dialog modal-auth-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="actionModalTitle">Administrator Determination</h3>
+          <div class="modal-subtext" id="actionModalSubtitle">Structured justification is mandatory under compliance rules</div>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="window.app.closeAdminAdvocateActionModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <div class="form-group">
+          <label class="form-label" id="actionInputLabel" for="actionInputText">Structured Reason / Missing Information</label>
+          <textarea class="form-textarea" id="actionInputText" rows="4" placeholder="Enter specific reason or missing document particulars..." required></textarea>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px;">
+          <button type="button" class="btn btn-secondary" onclick="window.app.closeAdminAdvocateActionModal()">Cancel</button>
+          <button type="button" class="btn btn-primary" id="actionModalSubmitBtn" onclick="window.app.submitAdminAdvocateAction()">Confirm Action</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Factual Advocate Profile Modal for Litigant Discovery -->
+  <div class="modal-overlay" id="advocateProfileModal">
+    <div class="modal-dialog modal-auth-dialog-lg" role="dialog" aria-modal="true" style="max-width: 620px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="profileModalAdvName">Advocate Profile</h3>
+          <div class="modal-subtext" id="profileModalBarDetails">State Bar Council Enrolled Practitioner</div>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="window.app.closeAdvocateProfileModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
+          <span class="badge badge-emerald">Bar Credentials Verified</span>
+          <span class="badge badge-navy" id="profileModalYears">Years of Practice</span>
+        </div>
+
+        <div style="font-size: 13.5px; line-height: 1.6; color: #1E293B; margin-bottom: 16px;">
+          <div style="margin-bottom: 6px;"><strong>Primary Court Forum:</strong> <span id="profileModalCourt">—</span></div>
+          <div style="margin-bottom: 6px;"><strong>Admitted Courts:</strong> <span id="profileModalAdmitted">—</span></div>
+          <div style="margin-bottom: 6px;"><strong>Practice Areas:</strong> <span id="profileModalPractice">—</span></div>
+          <div style="margin-bottom: 6px;"><strong>Languages Spoken:</strong> <span id="profileModalLanguages">—</span></div>
+          <div style="margin-bottom: 6px;"><strong>Academic Degrees:</strong> <span id="profileModalDegrees">—</span></div>
+        </div>
+
+        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 12px; font-size: 12px; color: #64748B; margin-bottom: 16px;">
+          <strong>BCI Rule 36 Statutory Notice:</strong> This profile contains only objective factual data verified against official Bar roll records. No star ratings, client testimonials, or comparative claims are published.
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="window.app.closeAdvocateProfileModal()">Close</button>
+          <button type="button" class="btn btn-primary" id="profileModalBookBtn" onclick="window.app.openBookingFromProfile()">Request Consultation / Matter Assignment</button>
         </div>
       </div>
     </div>

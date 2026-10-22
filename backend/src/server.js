@@ -294,6 +294,16 @@ app.post(['/auth/register-advocate', '/v1/auth/register-advocate'], requireAuthR
       clientIp: req.ip || '127.0.0.1'
     });
 
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: result.user.id,
+      actionType: 'ADVOCATE_PROFILE_CREATED',
+      entityAffected: 'advocates',
+      entityId: result.user.id,
+      currentState: { advocateId: result.user.id, barEnrolmentNo, barState, verificationStatus: 'PENDING' },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
     res.status(201).json({
       user: result.user,
       advocate: result.advocate,
@@ -537,8 +547,14 @@ app.post(['/intake/process', '/v1/intake/process'], intake.handleIntakeProcess);
 app.post(['/consent', '/v1/consent'], authenticate, intake.handleRecordConsent);
 app.get(['/consent/rights', '/v1/consent/rights'], authenticate, intake.handleDataPrincipalSummary);
 
-// 4. VERIFIED ADVOCATES (BCI RULE 36 FACTUAL DIRECTORY)
+// 4. VERIFIED ADVOCATES (BCI RULE 36 FACTUAL DIRECTORY) & ONBOARDING
 app.get(['/advocates', '/v1/advocates'], advocates.listAdvocates);
+app.get(['/advocates/me', '/v1/advocates/me'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.getMyProfile);
+app.patch(['/advocates/me', '/v1/advocates/me'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.updateMyProfile);
+app.post(['/advocates/me/submit', '/v1/advocates/me/submit'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.submitVerification);
+app.get(['/advocates/me/documents', '/v1/advocates/me/documents'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.listMyVerificationDocuments);
+app.post(['/advocates/me/documents', '/v1/advocates/me/documents'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), upload.single('file'), advocates.uploadVerificationDocument);
+app.get(['/advocates/documents/:documentId', '/v1/advocates/documents/:documentId'], authenticate, advocates.getVerificationDocumentContent);
 app.get(['/advocates/:id', '/v1/advocates/:id'], advocates.getAdvocateProfile);
 app.post(['/advocates/verify', '/v1/advocates/verify'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.submitVerification);
 
@@ -626,7 +642,13 @@ app.get(['/matters/:id/cnr/hearings', '/v1/matters/:id/cnr/hearings'], authentic
 
 // 14. ADMIN CONSOLE & COMPLIANCE
 app.get(['/admin/advocates', '/v1/admin/advocates'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listAdvocatesAdmin);
+app.get(['/admin/advocates/:id', '/v1/admin/advocates/:id'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.getAdvocateReviewDetails);
+app.post(['/admin/advocates/:id/approve', '/v1/admin/advocates/:id/approve'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.approveAdvocate);
+app.post(['/admin/advocates/:id/reject', '/v1/admin/advocates/:id/reject'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.rejectAdvocate);
+app.post(['/admin/advocates/:id/request-information', '/v1/admin/advocates/:id/request-information'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.requestAdvocateInformation);
+app.post(['/admin/advocates/:id/suspend', '/v1/admin/advocates/:id/suspend'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.suspendAdvocate);
 app.patch(['/admin/advocates/:id/verification', '/v1/admin/advocates/:id/verification', '/admin/advocates/:id/status', '/v1/admin/advocates/:id/status'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.setAdvocateVerification);
+app.get(['/admin/advocates/:id/documents/:documentId', '/v1/admin/advocates/:id/documents/:documentId'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), advocates.getVerificationDocumentContent);
 app.get(['/admin/documents', '/v1/admin/documents'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listDocumentsForModeration);
 app.patch(['/admin/documents/:id/status', '/v1/admin/documents/:id/status'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.moderateDocument);
 app.post(['/privacy/requests', '/v1/privacy/requests'], authenticate, admin.submitPrivacyRequest);

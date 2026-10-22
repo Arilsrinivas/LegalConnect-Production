@@ -494,6 +494,7 @@ ${consoleMessages.length > 0 ? consoleMessages.map(m => `[${m.type.toUpperCase()
   if (gateStatus !== 'PASSED') {
     process.exit(1);
   }
+  process.exit(0);
 }
 
 main().catch(err => {

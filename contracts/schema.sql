@@ -108,6 +108,11 @@ EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
     CREATE TYPE verification_status_enum AS ENUM (
+        'DRAFT',
+        'SUBMITTED',
+        'PENDING_REVIEW',
+        'NEEDS_MORE_INFORMATION',
+        'RESUBMITTED',
         'PENDING',
         'VERIFIED',
         'REJECTED',
@@ -175,8 +180,40 @@ CREATE TABLE IF NOT EXISTS advocates (
     verified_at TIMESTAMP WITH TIME ZONE,
     subscription_plan VARCHAR(32) NOT NULL DEFAULT 'SOLO_SAAS_MONTHLY',
     is_accepting_matters BOOLEAN NOT NULL DEFAULT TRUE,
+    rejection_reason TEXT,
+    missing_information TEXT,
+    submitted_at TIMESTAMP WITH TIME ZONE,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
+    reviewed_by_user_id UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS advocate_verification_documents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    advocate_id UUID NOT NULL REFERENCES advocates(id) ON DELETE CASCADE,
+    document_type VARCHAR(64) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_size_bytes BIGINT NOT NULL,
+    file_type VARCHAR(128) NOT NULL,
+    storage_driver VARCHAR(32) NOT NULL DEFAULT 's3',
+    s3_bucket VARCHAR(128),
+    s3_key VARCHAR(512) NOT NULL,
+    sha256_hex VARCHAR(64) NOT NULL,
+    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS advocate_verification_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    advocate_id UUID NOT NULL REFERENCES advocates(id) ON DELETE CASCADE,
+    actor_user_id UUID REFERENCES users(id),
+    previous_status VARCHAR(64),
+    new_status VARCHAR(64) NOT NULL,
+    notes TEXT,
+    structured_data JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS bar_enrolments (
@@ -721,5 +758,14 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_r
 CREATE INDEX IF NOT EXISTS idx_notification_logs_user ON notification_logs(user_id, delivery_status);
 CREATE INDEX IF NOT EXISTS idx_security_events_type ON security_events(event_type, severity);
 CREATE INDEX IF NOT EXISTS idx_case_solver_reviews_matter ON case_solver_reviews(matter_id);
+
+-- Phase 6: Advocate Onboarding & Directory Indexes
+CREATE INDEX IF NOT EXISTS idx_advocates_verification_enrolment ON advocates(verification_status, enrolment_date ASC);
+CREATE INDEX IF NOT EXISTS idx_advocates_bar_state ON advocates(bar_state);
+CREATE INDEX IF NOT EXISTS idx_advocates_primary_court ON advocates(primary_court);
+CREATE INDEX IF NOT EXISTS idx_advocates_practice_areas ON advocates USING gin (practice_areas);
+CREATE INDEX IF NOT EXISTS idx_advocates_languages ON advocates USING gin (languages_spoken);
+CREATE INDEX IF NOT EXISTS idx_advocate_verif_docs_advocate_id ON advocate_verification_documents(advocate_id);
+CREATE INDEX IF NOT EXISTS idx_advocate_verif_events_advocate_id ON advocate_verification_events(advocate_id, created_at DESC);
 
 COMMIT;
