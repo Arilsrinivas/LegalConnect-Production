@@ -465,6 +465,7 @@ CREATE INDEX IF NOT EXISTS idx_case_graph_edges_source ON case_graph_edges(sourc
 CREATE INDEX IF NOT EXISTS idx_case_graph_edges_target ON case_graph_edges(target_node_id);
 CREATE INDEX IF NOT EXISTS idx_document_hashes_sha ON document_hashes(sha256_hex);
 CREATE INDEX IF NOT EXISTS idx_bsa_cert_document ON bsa_certificates(document_id);
+CREATE INDEX IF NOT EXISTS idx_evidence_documents_active ON evidence_documents(matter_id, created_at) WHERE is_deleted = FALSE;
 CREATE INDEX IF NOT EXISTS idx_statute_act_sec ON statutory_provisions(act_name, section_number);
 CREATE INDEX IF NOT EXISTS idx_citations_neutral ON citations(neutral_citation);
 CREATE INDEX IF NOT EXISTS idx_court_hearings_matter ON court_hearings(matter_id, hearing_date);
