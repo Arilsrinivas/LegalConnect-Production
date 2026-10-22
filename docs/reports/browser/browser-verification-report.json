@@ -1,8 +1,8 @@
 {
   "gateName": "Gate BV: Real-Browser Verification",
-  "timestamp": "2026-10-22T14:11:44.973Z",
+  "timestamp": "2026-10-22T15:02:16.476Z",
   "status": "PASSED",
-  "targetUrl": "http://localhost:8085",
+  "targetUrl": "https://legalconnect.calmstacks.co.in",
   "browser": "Google Chrome (Headless Automation)",
   "viewportsTested": [
     "1280x800 (Desktop)",
@@ -90,6 +90,20 @@
       "screenshot": "legalconnect-flow010-desktop-admin-audit.png"
     },
     {
+      "flowId": "flow-013",
+      "name": "BCI Rule 36 Advocate Directory Neutral Listing & Zero Ratings",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow013-advocate-directory.png"
+    },
+    {
+      "flowId": "flow-014",
+      "name": "Advocate Onboarding Application & Statutory Declarations Modal",
+      "viewport": "1280x800",
+      "status": "PASSED",
+      "screenshot": "legalconnect-flow014-advocate-onboarding.png"
+    },
+    {
       "flowId": "flow-011",
       "name": "Tablet Responsive Viewport (768x1024)",
       "viewport": "768x1024",
@@ -111,7 +125,7 @@
     },
     {
       "type": "error",
-      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      "text": "Failed to load resource: the server responded with a status of 401 ()"
     },
     {
       "type": "warn",
@@ -129,6 +143,8 @@
     "legalconnect-flow008-desktop-casesolver.png",
     "legalconnect-flow009-desktop-sme.png",
     "legalconnect-flow010-desktop-admin-audit.png",
+    "legalconnect-flow013-advocate-directory.png",
+    "legalconnect-flow014-advocate-onboarding.png",
     "legalconnect-flow011-tablet-overview.png",
     "legalconnect-flow012-mobile-responsive.png"
   ]

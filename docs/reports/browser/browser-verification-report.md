@@ -1,8 +1,8 @@
 # Real-Browser Verification Report (Gate BV)
 
-**Date**: 2026-10-22T14:11:44.980Z<br>
+**Date**: 2026-10-22T15:02:16.525Z<br>
 **Application**: LegalConnect (India-First Legal Operating System)<br>
-**Target URL**: `http://localhost:8085/`<br>
+**Target URL**: `https://legalconnect.calmstacks.co.in/`<br>
 **Browser Engine**: Google Chrome (C:\Program Files\Google\Chrome\Application\chrome.exe)<br>
 **Overall Gate Status**: **PASSED**
 
@@ -35,6 +35,8 @@
 | **flow-008** | Advocate Workspace & 6-Stage Case Solver Execution | `1280x800` | `PASSED` | [`legalconnect-flow008-desktop-casesolver.png`](./evidence/legalconnect-flow008-desktop-casesolver.png) |
 | **flow-009** | SME Corporate Operations & Limitation Radar | `1280x800` | `PASSED` | [`legalconnect-flow009-desktop-sme.png`](./evidence/legalconnect-flow009-desktop-sme.png) |
 | **flow-010** | Compliance Admin & Cryptographic Audit Ledger Chaining | `1280x800` | `PASSED` | [`legalconnect-flow010-desktop-admin-audit.png`](./evidence/legalconnect-flow010-desktop-admin-audit.png) |
+| **flow-013** | BCI Rule 36 Advocate Directory Neutral Listing & Zero Ratings | `1280x800` | `PASSED` | [`legalconnect-flow013-advocate-directory.png`](./evidence/legalconnect-flow013-advocate-directory.png) |
+| **flow-014** | Advocate Onboarding Application & Statutory Declarations Modal | `1280x800` | `PASSED` | [`legalconnect-flow014-advocate-onboarding.png`](./evidence/legalconnect-flow014-advocate-onboarding.png) |
 | **flow-011** | Tablet Responsive Viewport (768x1024) | `768x1024` | `PASSED` | [`legalconnect-flow011-tablet-overview.png`](./evidence/legalconnect-flow011-tablet-overview.png) |
 | **flow-012** | Mobile Responsive Viewport (375x667) | `375x667` | `PASSED` | [`legalconnect-flow012-mobile-responsive.png`](./evidence/legalconnect-flow012-mobile-responsive.png) |
 
@@ -56,7 +58,7 @@
 
 ```
 [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o
-[ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+[ERROR] Failed to load resource: the server responded with a status of 401 ()
 [WARN] API call failed for /auth/refresh: No refresh token provided in HTTP-only cookie
 ```
 

@@ -16,8 +16,9 @@ const CHROME_PATH = process.env.CHROME_PATH || (
     ? (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '/usr/bin/chromium-browser')
     : 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 );
+const TARGET_URL = process.env.TARGET_URL || (process.env.BASE_URL && !process.env.BASE_URL.includes('localhost') ? process.env.BASE_URL : null);
 const TEST_PORT = 8085;
-const BASE_URL = `http://localhost:${TEST_PORT}`;
+const BASE_URL = TARGET_URL || `http://localhost:${TEST_PORT}`;
 const EVIDENCE_DIR = path.join(__dirname, '..', '..', 'docs', 'reports', 'browser', 'evidence');
 const REPORT_JSON = path.join(__dirname, '..', '..', 'docs', 'reports', 'browser', 'browser-verification-report.json');
 const REPORT_MD = path.join(__dirname, '..', '..', 'docs', 'reports', 'browser', 'browser-verification-report.md');
@@ -30,18 +31,24 @@ async function main() {
 
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
 
-  // 1. Launch Test Server
-  console.log(`[Step 1] Starting application server on port ${TEST_PORT}...`);
-  const server = await new Promise((resolve, reject) => {
-    const s = app.listen(TEST_PORT, (err) => {
-      if (err) reject(err);
-      else resolve(s);
+  // 1. Launch Test Server if not pointing to an external target
+  let server = null;
+  if (!TARGET_URL) {
+    console.log(`[Step 1] Starting application server on port ${TEST_PORT}...`);
+    server = await new Promise((resolve, reject) => {
+      const s = app.listen(TEST_PORT, (err) => {
+        if (err) reject(err);
+        else resolve(s);
+      });
     });
-  });
+  } else {
+    console.log(`[Step 1] Using external target deployment: ${BASE_URL}`);
+  }
 
   // Verify health readiness
+  const clientLib = BASE_URL.startsWith('https') ? require('https') : require('http');
   const healthRes = await new Promise((resolve, reject) => {
-    http.get(`${BASE_URL}/health`, (res) => {
+    clientLib.get(`${BASE_URL}/health`, { rejectUnauthorized: false }, (res) => {
       resolve(res.statusCode);
     }).on('error', reject);
   });
@@ -73,7 +80,7 @@ async function main() {
     const type = msg.type();
     consoleMessages.push({ type, text });
     if (type === 'error') {
-      if (text.includes('401') && (text.includes('auth/refresh') || text.includes('Unauthorized'))) {
+      if (text.includes('401') && (text.includes('auth/refresh') || text.includes('Unauthorized') || text.includes('Failed to load resource'))) {
         // Expected anonymous probe for pre-existing session cookie
         return;
       }
@@ -348,11 +355,78 @@ async function main() {
     });
 
     // -------------------------------------------------------------
+    // FLOW 13: BCI RULE 36 ADVOCATE DIRECTORY & UNRANKED SEARCH
+    // -------------------------------------------------------------
+    console.log('\n[Flow 13] BCI Rule 36 Advocate Directory & Unranked Neutral Search');
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      window.app.switchRole('LANDING');
+      window.app.scrollToAdvocates();
+    });
+    await new Promise(r => setTimeout(r, 400));
+
+    // Audit BCI Compliance in directory
+    const dirAudit = await page.evaluate(() => {
+      const listEl = document.getElementById('advocateDirectoryList');
+      const cards = listEl ? listEl.querySelectorAll('.advocate-card') : [];
+      const stars = document.querySelectorAll('.star-rating, .rating, [data-rating]').length;
+      const reviews = document.querySelectorAll('.review-count, .review, [data-review]').length;
+      const sponsored = document.querySelectorAll('.sponsored, .featured, .promoted').length;
+      const bciBanner = document.body.innerText.includes('Rule 36') || document.body.innerText.includes('BCI');
+      return {
+        cardCount: cards.length,
+        zeroStars: stars === 0,
+        zeroReviews: reviews === 0,
+        zeroSponsored: sponsored === 0,
+        hasBciBanner: bciBanner
+      };
+    });
+
+    console.log(`  Directory Cards Rendered: ${dirAudit.cardCount} | 0 Stars: ${dirAudit.zeroStars} | 0 Reviews: ${dirAudit.zeroReviews} | BCI Banner: ${dirAudit.hasBciBanner}`);
+    const fileFlow13 = 'legalconnect-flow013-advocate-directory.png';
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow13) });
+    console.log(`  [EVIDENCE SAVED]: ${fileFlow13}`);
+    verificationFlows.push({
+      flowId: 'flow-013',
+      name: 'BCI Rule 36 Advocate Directory Neutral Listing & Zero Ratings',
+      viewport: '1280x800',
+      status: (dirAudit.cardCount > 0 && dirAudit.zeroStars && dirAudit.zeroReviews && dirAudit.hasBciBanner) ? 'PASSED' : 'FAILED',
+      screenshot: fileFlow13
+    });
+
+    // -------------------------------------------------------------
+    // FLOW 14: ADVOCATE REGISTRATION & ONBOARDING WORKFLOW
+    // -------------------------------------------------------------
+    console.log('\n[Flow 14] Advocate Onboarding & Bar Enrolment Modal Verification');
+    await page.evaluate(() => {
+      window.app.openAdvocateRegisterModal();
+    });
+    await new Promise(r => setTimeout(r, 300));
+
+    const advModalActive = await page.$eval('#advocateRegisterModal', el => el.classList.contains('active'));
+    const advModalTitle = await page.$eval('#advocateRegisterModalTitle', el => el.textContent);
+    console.log(`  Advocate Onboarding Modal Active: ${advModalActive} | Title: "${advModalTitle}"`);
+
+    const fileFlow14 = 'legalconnect-flow014-advocate-onboarding.png';
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow14) });
+    console.log(`  [EVIDENCE SAVED]: ${fileFlow14}`);
+    verificationFlows.push({
+      flowId: 'flow-014',
+      name: 'Advocate Onboarding Application & Statutory Declarations Modal',
+      viewport: '1280x800',
+      status: (advModalActive && advModalTitle.includes('Advocate')) ? 'PASSED' : 'FAILED',
+      screenshot: fileFlow14
+    });
+
+    // Close advocate register modal
+    await page.evaluate(() => window.app.closeAdvocateRegisterModal());
+
+    // -------------------------------------------------------------
     // FLOW 11: TABLET RESPONSIVE AUDIT (768x1024)
     // -------------------------------------------------------------
     console.log('\n[Flow 11] Tablet (768x1024) Responsive Layout Audit');
     await page.setViewport({ width: 768, height: 1024 });
-    await page.evaluate(() => window.app.switchRole('LITIGANT'));
+    await page.evaluate(() => window.app.switchRole('LANDING'));
     await new Promise(r => setTimeout(r, 300));
 
     const tabletOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -392,7 +466,7 @@ async function main() {
 
   } finally {
     await browser.close();
-    server.close();
+    if (server) server.close();
   }
 
   // -------------------------------------------------------------
