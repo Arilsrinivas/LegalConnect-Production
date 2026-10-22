@@ -576,6 +576,7 @@ app.post(['/matters/:id/documents', '/v1/matters/:id/documents', '/matters/:id/e
 app.get(['/matters/:id/documents', '/v1/matters/:id/documents', '/matters/:id/evidence', '/v1/matters/:id/evidence'], authenticate, authorizeMatterAccess, evidence.listEvidenceDocuments);
 app.get(['/documents/:id', '/v1/documents/:id', '/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.getDocumentDetails);
 app.get(['/documents/:id/verify', '/v1/documents/:id/verify', '/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
+app.post(['/documents/:id/verify', '/v1/documents/:id/verify', '/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
 app.post(['/documents/:id/certificate', '/v1/documents/:id/certificate', '/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
 app.get(['/documents/:id/download', '/v1/documents/:id/download', '/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
 app.post(['/documents/:id/signed-token', '/v1/documents/:id/signed-token', '/evidence/:documentId/signed-token', '/v1/evidence/:documentId/signed-token'], authenticate, authorizeDocumentAccess, evidence.generateSignedDownloadToken);
