@@ -8,11 +8,19 @@
  * 5. Payment Gateway Security (Cryptographic HMAC Tampering, Duplicate Webhook Idempotency & Replay Defense)
  */
 
+const { assertSafeTestDatabase } = require('../src/db-guard');
+
+if (process.env.TEST_DATABASE_URL) {
+  assertSafeTestDatabase(process.env.TEST_DATABASE_URL);
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+}
+
 const assert = require('assert');
 const request = require('http');
 const crypto = require('crypto');
 const app = require('../src/server');
 const { getDatabase } = require('../src/db');
+const { provisionAdminUser } = require('../src/auth');
 const { storageService } = require('../src/modules/evidence');
 
 let server;
@@ -148,16 +156,21 @@ async function runSecurityRedTeamTests() {
   });
   const tokenB = regBRes.body.token;
 
-  // Register Admin
+  // Provision Admin
   const emailAdmin = `admin.sec.${Date.now()}@legalconnect.in`;
-  const regAdminRes = await makeRequest('POST', '/auth/register', {
+  await provisionAdminUser({
     email: emailAdmin,
     fullName: 'Security Auditor',
     phoneNumber: '+919876500003',
     password: 'Password123!',
     role: 'SYSTEM_ADMIN'
   });
-  const tokenAdmin = regAdminRes.body.token;
+  const adminLogin = await makeRequest('POST', '/auth/login', {
+    email: emailAdmin,
+    password: 'Password123!'
+  });
+  assert.strictEqual(adminLogin.status, 200);
+  const tokenAdmin = adminLogin.body.token;
 
   // Litigant A creates intake and Matter A
   const intakeRes = await makeRequest('POST', '/intake/process', {
@@ -218,6 +231,30 @@ async function runSecurityRedTeamTests() {
   });
 
   console.log('\n[Suite 2: Role-Based Access Control & Privilege Escalation Defenses]');
+
+  await testAsync('Privilege Escalation: Public registration rejects or forces role=LITIGANT when SYSTEM_ADMIN requested', async () => {
+    const res = await makeRequest('POST', '/auth/register', {
+      email: `escalate.admin.${Date.now()}@example.in`,
+      fullName: 'Attacker Admin Attempt',
+      phoneNumber: '+919876500099',
+      password: 'SafePassword123!',
+      role: 'SYSTEM_ADMIN'
+    });
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(res.body.user.role, 'LITIGANT', 'Forced role must strictly be LITIGANT');
+  });
+
+  await testAsync('Privilege Escalation: Public registration rejects or forces role=LITIGANT when ADVOCATE requested', async () => {
+    const res = await makeRequest('POST', '/auth/register', {
+      email: `escalate.adv.${Date.now()}@example.in`,
+      fullName: 'Attacker Advocate Attempt',
+      phoneNumber: '+919876500098',
+      password: 'SafePassword123!',
+      role: 'ADVOCATE'
+    });
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(res.body.user.role, 'LITIGANT', 'Forced role must strictly be LITIGANT');
+  });
 
   await testAsync('RBAC: Litigant cannot alter advocate verification status', async () => {
     const fakeAdvocateId = crypto.randomUUID();

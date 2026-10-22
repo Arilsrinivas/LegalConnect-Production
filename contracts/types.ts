@@ -74,6 +74,11 @@ export type LimitationStatus =
   | 'EXEMPT_OR_CONTINUING';
 
 export type VerificationStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'PENDING_REVIEW'
+  | 'NEEDS_MORE_INFORMATION'
+  | 'RESUBMITTED'
   | 'PENDING'
   | 'VERIFIED'
   | 'REJECTED'
@@ -109,16 +114,97 @@ export interface AdvocateFactualProfile {
   barEnrolmentNo: string;
   barState: string;
   enrolmentDate: string;
+  enrolmentYear?: number;
   primaryCourt: string;
   admittedCourts: string[];
   academicDegrees: string[];
   practiceAreas: string[];
-  languagesSpoken: SupportedLanguage[];
+  languagesSpoken: (SupportedLanguage | string)[];
   verificationStatus: VerificationStatus;
   verifiedAt?: string;
   subscriptionPlan: string;
   isAcceptingMatters: boolean;
+  rejectionReason?: string | null;
+  missingInformation?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
 }
+
+export interface AdvocateVerificationDocument {
+  id: string;
+  advocateId: string;
+  documentType: 'BAR_COUNCIL_ID' | 'ENROLMENT_CERTIFICATE' | 'DEGREE_CERTIFICATE' | 'IDENTITY_PROOF' | 'OTHER';
+  fileName: string;
+  fileSizeBytes: number;
+  fileType: string;
+  sha256Hex: string;
+  isVerified: boolean;
+  createdAt: string;
+}
+
+export interface AdvocateVerificationEvent {
+  id: string;
+  advocateId: string;
+  actorUserId?: string | null;
+  previousStatus?: string | null;
+  newStatus: string;
+  notes?: string | null;
+  structuredData?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface UserSession {
+  id: string;
+  userId: string;
+  expiresAt: string;
+  revokedAt?: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  userAgent?: string;
+  ipAddress?: string;
+}
+
+export interface RegisterRequestPayload {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  password: string;
+  preferredLanguage?: SupportedLanguage;
+}
+
+export interface RegisterAdvocateRequestPayload {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  password: string;
+  barEnrolmentNo: string;
+  barState: string;
+  enrolmentYear?: number;
+  primaryCourt?: string;
+  admittedCourts?: string[];
+  academicDegrees?: string[];
+  practiceAreas?: string[];
+  languagesSpoken?: SupportedLanguage[];
+  preferredLanguage?: SupportedLanguage;
+}
+
+export interface LoginRequestPayload {
+  email: string;
+  password: string;
+}
+
+export interface AuthResponsePayload {
+  user: UserProfile;
+  token: string;
+  advocate?: AdvocateFactualProfile;
+  message?: string;
+}
+
+export interface SessionRefreshResponsePayload {
+  user: UserProfile;
+  token: string;
+}
+
 
 // ============================================================================
 // 3. MULTILINGUAL INTAKE & DPDP CONSENT

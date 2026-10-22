@@ -28,6 +28,9 @@ RUN apk add --no-cache curl && \
 
 COPY --chown=node:node --from=builder /app /app
 
+# Ensure runtime write directories are writable by the non-root application user.
+RUN mkdir -p /app/backend/storage /app/data/vault /app/database/backups &&     chown -R node:node /app/backend/storage /app/data/vault /app/database/backups
+
 # Run as non-root user
 USER node
 

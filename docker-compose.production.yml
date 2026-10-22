@@ -1,6 +1,6 @@
 # ============================================================================
 # LEGALCONNECT PUBLIC PRODUCTION DOCKER STACK
-# Services: App • PostgreSQL 16 • Managed AWS S3 (External) • Nginx Gateway • Backup Cron
+# Services: App • Managed PostgreSQL 18.6 (External RDS) • Managed AWS S3 • Nginx Gateway • Backup Cron
 # Standard: Compose v2 • Zero Hardcoded Secrets • Non-Root App • Strict Health Checks
 # ============================================================================
 
@@ -11,8 +11,6 @@ networks:
     driver: bridge
 
 volumes:
-  postgres_data:
-    driver: local
   backup_snapshots:
     driver: local
 
@@ -27,7 +25,7 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=8080
-      - APP_BASE_URL=${APP_BASE_URL:-https://legalconnect.in}
+      - APP_BASE_URL=${APP_BASE_URL:-https://legalconnect.calmstacks.co.in}
       - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET}
       - ENCRYPTION_KEY_SECRET=${ENCRYPTION_KEY_SECRET}
@@ -50,38 +48,17 @@ services:
       - SMTP_PASS=${SMTP_PASS}
       - SMS_GATEWAY_URL=${SMS_GATEWAY_URL}
       - SMS_API_KEY=${SMS_API_KEY}
-      - CORS_ORIGINS=${CORS_ORIGINS:-https://legalconnect.in,https://www.legalconnect.in}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://legalconnect.calmstacks.co.in}
     networks:
       - legalconnect-internal
-    depends_on:
-      postgres:
-        condition: service_healthy
+    volumes:
+      - /etc/legalconnect/certs/rds-ca.pem:/etc/legalconnect/certs/rds-ca.pem:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 20s
-
-  # 2. Production PostgreSQL 16 Engine
-  postgres:
-    image: postgres:16-alpine
-    container_name: legalconnect-postgres
-    restart: unless-stopped
-    environment:
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=${POSTGRES_DB}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./contracts/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-    networks:
-      - legalconnect-internal
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
   # 3. Automated Cold Backup & Snapshot Rotation Service
   backup-cron:
@@ -96,13 +73,11 @@ services:
       - MAX_BACKUPS_RETAINED=${MAX_BACKUPS_RETAINED:-30}
       - BACKUP_HEARTBEAT_FILE=/tmp/backup-worker-heartbeat.json
     command: ["node", "scripts/backup-cron.js", "--daemon"]
-    volumes:
-      - backup_snapshots:/app/database/backups
     networks:
       - legalconnect-internal
-    depends_on:
-      postgres:
-        condition: service_healthy
+    volumes:
+      - backup_snapshots:/app/database/backups
+      - /etc/legalconnect/certs/rds-ca.pem:/etc/legalconnect/certs/rds-ca.pem:ro
     healthcheck:
       test: ["CMD", "node", "scripts/backup-healthcheck.js"]
       interval: 15s

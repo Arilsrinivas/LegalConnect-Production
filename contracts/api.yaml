@@ -13,6 +13,211 @@ servers:
     description: Local Development Server
 
 paths:
+  /auth/register:
+    post:
+      summary: Public Citizen / Litigant Registration
+      description: >
+        Public unauthenticated registration. Role is strictly enforced as LITIGANT.
+        Supplied role payloads are ignored. Rate limited.
+      operationId: registerUser
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User successfully registered with active session
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error or weak password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/register-advocate:
+    post:
+      summary: Controlled Advocate Registration
+      description: >
+        Controlled advocate onboarding with BCI enrollment details.
+        Role is strictly assigned as ADVOCATE with verification_status PENDING.
+      operationId: registerAdvocate
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAdvocateRequest'
+      responses:
+        '201':
+          description: Advocate registered pending Bar Council verification
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error or weak password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email or Bar enrolment already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      summary: User Authentication
+      description: Authenticates user credentials using scrypt and establishes rotating session.
+      operationId: loginUser
+      tags: [Authentication]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is suspended or inactive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many login attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/refresh:
+    post:
+      summary: Rotate and Refresh Session Token
+      description: Rotates HTTP-only refresh token and issues fresh short-lived JWT. Revokes session upon token reuse detection.
+      operationId: refreshToken
+      tags: [Authentication]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Session refreshed successfully
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: legalconnect_refresh=...; Path=/; HttpOnly; Secure; SameSite=Strict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRefreshResponse'
+        '401':
+          description: Missing, invalid, expired, or reused refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      summary: Session Termination
+      description: Revokes current session in PostgreSQL user_sessions and clears refresh cookie.
+      operationId: logoutUser
+      tags: [Authentication]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Successfully logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+
+  /auth/me:
+    get:
+      summary: Current Authenticated User Identity
+      description: Returns profile of currently authenticated user.
+      operationId: getAuthMe
+      tags: [Authentication]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /health:
     get:
       summary: Service Readiness and Health Check
@@ -152,6 +357,187 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /advocates/me:
+    get:
+      summary: Get Current Advocate Profile & Verification Status
+      operationId: getMyAdvocateProfile
+      tags: [Advocates]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Own advocate profile and verification state
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (Requires ADVOCATE role)
+    patch:
+      summary: Update Current Advocate Profile
+      operationId: updateMyAdvocateProfile
+      tags: [Advocates]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile successfully updated
+
+  /advocates/me/documents:
+    get:
+      summary: List Uploaded Verification Documents
+      operationId: listMyVerificationDocuments
+      tags: [Advocates]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of own verification documents
+    post:
+      summary: Upload Private Verification Document (Bar Council ID, Certificate)
+      operationId: uploadVerificationDocument
+      tags: [Advocates]
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: Document uploaded and fingerprinted
+
+  /advocates/me/submit:
+    post:
+      summary: Submit Application for Bar Roll Cross-Check & Review
+      operationId: submitVerificationApplication
+      tags: [Advocates]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Application transitioned to PENDING_REVIEW
+
+  /admin/advocates:
+    get:
+      summary: List Advocate Verification Queue
+      operationId: listAdvocatesAdmin
+      tags: [Admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Queue of advocate applications
+
+  /admin/advocates/{id}:
+    get:
+      summary: Get Full Advocate Review Details
+      operationId: getAdvocateReviewDetails
+      tags: [Admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Advocate review package including documents and audit history
+
+  /admin/advocates/{id}/approve:
+    post:
+      summary: Approve Advocate Verification
+      operationId: approveAdvocate
+      tags: [Admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Advocate verified and discoverable
+
+  /admin/advocates/{id}/reject:
+    post:
+      summary: Reject Advocate Verification
+      operationId: rejectAdvocate
+      tags: [Admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Advocate application rejected
+
+  /admin/advocates/{id}/request-information:
+    post:
+      summary: Request Missing Information / Documents
+      operationId: requestAdvocateInformation
+      tags: [Admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [missingInformation]
+              properties:
+                missingInformation:
+                  type: string
+      responses:
+        '200':
+          description: Information request logged and advocate notified
+
+  /admin/advocates/{id}/suspend:
+    post:
+      summary: Suspend Advocate
+      operationId: suspendAdvocate
+      tags: [Admin]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Advocate suspended
 
   /matters:
     get:
@@ -372,6 +758,146 @@ paths:
               schema:
                 $ref: '#/components/schemas/BsaCertificateDetail'
 
+  /matters/{id}/documents:
+    post:
+      summary: Upload and Ingest Document to Matter Evidence Vault
+      operationId: uploadMatterDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                category:
+                  type: string
+                  enum: [AGREEMENT, LEGAL_NOTICE, RECEIPT, PAYMENT_PROOF, IDENTITY_DOCUMENT, COURT_DOCUMENT, PHOTOGRAPH, GENERAL_RECORD, OTHER]
+                  example: "AGREEMENT"
+              required:
+                - file
+      responses:
+        '201':
+          description: Document uploaded and cryptographic SHA-256 fingerprint recorded
+        '400':
+          description: Validation error (invalid type, empty, or oversized)
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Matter workspace not found
+
+    get:
+      summary: List Active Evidence Documents for Matter
+      operationId: listMatterDocuments
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of documents associated with matter
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceDocumentDetail'
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Matter not found
+
+  /documents/{id}:
+    get:
+      summary: Get Evidence Document Metadata Details
+      operationId: getDocumentDetails
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Document metadata details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceDocumentDetail'
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Document not found
+        '410':
+          description: Document retired under retention policy
+
+    delete:
+      summary: Soft-delete / Retire Evidence Document from Matter
+      operationId: deleteDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Document retired successfully under retention lifecycle
+        '403':
+          description: Forbidden (Anti-IDOR unauthorized)
+        '404':
+          description: Document not found
+
+  /documents/{id}/download:
+    get:
+      summary: Securely Download Evidence Binary from Private Vault
+      operationId: downloadDocument
+      tags: [Evidence Vault]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Streaming document binary payload
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: Forbidden or expired token
+        '404':
+          description: Document or binary not found
+        '410':
+          description: Document retired under retention policy
+
   /matters/{id}/cnr/track:
     post:
       summary: Bind 16-Character eCourts CNR Number for Automated Hearing Sync
@@ -426,6 +952,184 @@ paths:
 
 components:
   schemas:
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [LITIGANT, ADVOCATE, SME_ADMIN, SYSTEM_ADMIN]
+        phoneNumberMasked:
+          type: string
+        preferredLanguage:
+          type: string
+          enum: [kn, hi, en]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - email
+        - fullName
+        - role
+
+    RegisterRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+        password:
+          type: string
+          format: password
+        preferredLanguage:
+          type: string
+          enum: [kn, hi, en]
+          default: en
+      required:
+        - fullName
+        - email
+        - phoneNumber
+        - password
+
+    RegisterAdvocateRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+        password:
+          type: string
+          format: password
+        barEnrolmentNo:
+          type: string
+          example: "KAR/1420/2018"
+        barState:
+          type: string
+          example: "Karnataka"
+        enrolmentYear:
+          type: integer
+          example: 2018
+        primaryCourt:
+          type: string
+          example: "City Civil Court, Bengaluru"
+        admittedCourts:
+          type: array
+          items:
+            type: string
+        academicDegrees:
+          type: array
+          items:
+            type: string
+        practiceAreas:
+          type: array
+          items:
+            type: string
+        languagesSpoken:
+          type: array
+          items:
+            type: string
+        preferredLanguage:
+          type: string
+          enum: [kn, hi, en]
+      required:
+        - fullName
+        - email
+        - phoneNumber
+        - password
+        - barEnrolmentNo
+        - barState
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+      required:
+        - email
+        - password
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        token:
+          type: string
+          description: Short-lived JWT bearer token
+        advocate:
+          $ref: '#/components/schemas/AdvocateProfile'
+        message:
+          type: string
+      required:
+        - user
+        - token
+
+    SessionRefreshResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        token:
+          type: string
+      required:
+        - user
+        - token
+
+    UserSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+        userAgent:
+          type: string
+        ipAddress:
+          type: string
+      required:
+        - id
+        - userId
+        - expiresAt
+        - createdAt
+        - lastUsedAt
+
     HealthStatus:
       type: object
       properties:
@@ -922,3 +1626,13 @@ components:
       required:
         - code
         - message
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: legalconnect_refresh

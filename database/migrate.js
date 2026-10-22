@@ -65,6 +65,32 @@ async function getMigrationStatus(db) {
   return res.rows;
 }
 
+async function rollbackMigration(db) {
+  console.log('[Migrations] Rolling back latest migration...');
+  await ensureMigrationTable(db);
+
+  const res = await db.query(
+    "SELECT version, name FROM schema_migrations WHERE version != '20261004_001_base_schema' ORDER BY version DESC LIMIT 1;"
+  );
+
+  if (res.rows.length === 0) {
+    console.log('[Migrations] No reversible migrations found to roll back.');
+    return null;
+  }
+
+  const latest = res.rows[0];
+  const downFile = path.join(__dirname, 'migrations', `${latest.version}_down.sql`);
+  if (!fs.existsSync(downFile)) {
+    throw new Error(`Rollback script not found for version ${latest.version}: ${downFile}`);
+  }
+
+  const downSql = fs.readFileSync(downFile, 'utf8');
+  await db.exec(downSql);
+  await db.query('DELETE FROM schema_migrations WHERE version = $1;', [latest.version]);
+  console.log(`[Migrations] Successfully rolled back migration: ${latest.version} (${latest.name})`);
+  return latest.version;
+}
+
 async function runMigrations(db) {
   console.log('[Migrations] Applying schema contracts...');
   await ensureMigrationTable(db);
@@ -76,12 +102,42 @@ async function runMigrations(db) {
   await db.exec(schemaSql);
   console.log('[Migrations] Base schema successfully applied.');
 
-  // Record migration record
+  // Record base schema migration record
   await db.query(`
     INSERT INTO schema_migrations (version, name, checksum)
     VALUES ($1, $2, $3)
     ON CONFLICT (version) DO UPDATE SET checksum = EXCLUDED.checksum, applied_at = CURRENT_TIMESTAMP;
   `, ['20261004_001_base_schema', 'Initial 37-Table Production Foundation', schemaChecksum]);
+
+  // Discover and apply incremental migrations
+  const migrationsDir = path.join(__dirname, 'migrations');
+  if (fs.existsSync(migrationsDir)) {
+    const files = fs.readdirSync(migrationsDir)
+      .filter(f => f.endsWith('.sql') && !f.endsWith('_down.sql'))
+      .sort();
+
+    const appliedRows = await db.query('SELECT version FROM schema_migrations;');
+    const appliedVersions = new Set(appliedRows.rows.map(r => r.version));
+
+    for (const file of files) {
+      const version = file.replace(/\.sql$/, '');
+      if (!appliedVersions.has(version)) {
+        console.log(`[Migrations] Applying incremental migration: ${file}...`);
+        const filePath = path.join(migrationsDir, file);
+        const sql = fs.readFileSync(filePath, 'utf8');
+        const checksum = crypto.createHash('sha256').update(sql).digest('hex');
+
+        await db.exec(sql);
+        await db.query(
+          `INSERT INTO schema_migrations (version, name, checksum)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (version) DO UPDATE SET checksum = EXCLUDED.checksum, applied_at = CURRENT_TIMESTAMP;`,
+          [version, `Migration ${version}`, checksum]
+        );
+        console.log(`[Migrations] Successfully applied: ${version}`);
+      }
+    }
+  }
 
   // Verify created tables
   const res = await db.query(
@@ -98,6 +154,8 @@ if (require.main === module) {
       if (process.argv.includes('--status')) {
         const history = await getMigrationStatus(db);
         console.log('[Migration History]:', history);
+      } else if (process.argv.includes('--rollback')) {
+        await rollbackMigration(db);
       } else {
         const tables = await runMigrations(db);
         console.log('[Migration Success] Tables verified:', tables.length);
@@ -114,5 +172,6 @@ if (require.main === module) {
 module.exports = {
   getDatabaseConnection,
   runMigrations,
-  getMigrationStatus
+  getMigrationStatus,
+  rollbackMigration
 };

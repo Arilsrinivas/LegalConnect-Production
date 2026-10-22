@@ -20,6 +20,11 @@ async function getDatabase() {
     );
   }
 
+  if (process.env.NODE_ENV === 'test' && config.DATABASE_URL) {
+    const { assertSafeTestDatabase } = require('./db-guard');
+    assertSafeTestDatabase(config.DATABASE_URL);
+  }
+
   if (config.DATABASE_URL) {
     const pool = new Pool({
       connectionString: config.DATABASE_URL,
@@ -108,6 +113,23 @@ async function ensureSchema(db) {
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS user_sessions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        refresh_token_hash VARCHAR(64) NOT NULL,
+        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        revoked_at TIMESTAMP WITH TIME ZONE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        last_used_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        user_agent TEXT,
+        ip_address VARCHAR(45)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON user_sessions(refresh_token_hash);
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_expires ON user_sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_revoked ON user_sessions(revoked_at);
+
     CREATE TABLE IF NOT EXISTS intake_records (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id UUID REFERENCES users(id),
@@ -162,6 +184,75 @@ async function ensureSchema(db) {
   await db.exec(`
     ALTER TABLE evidence_documents ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
     ALTER TABLE evidence_documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS matter_id UUID REFERENCES matters(id) ON DELETE CASCADE;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS structured_facts JSONB DEFAULT '{}'::jsonb;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS clarifying_questions JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS clarification_answers JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE intake_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS structured_analysis JSONB DEFAULT '{}'::jsonb;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS confidence_score VARCHAR(16) DEFAULT 'MEDIUM';
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS retrieved_sources JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS document_checklist JSONB DEFAULT '[]'::jsonb;
+    ALTER TABLE case_solver_findings ADD COLUMN IF NOT EXISTS deadline_details JSONB DEFAULT '{}'::jsonb;
+
+    -- Phase 6: Advocate Onboarding & Verification State Machine
+    DO $$ BEGIN
+      ALTER TYPE verification_status_enum ADD VALUE IF NOT EXISTS 'DRAFT';
+    EXCEPTION WHEN duplicate_object THEN null; END $$;
+    DO $$ BEGIN
+      ALTER TYPE verification_status_enum ADD VALUE IF NOT EXISTS 'SUBMITTED';
+    EXCEPTION WHEN duplicate_object THEN null; END $$;
+    DO $$ BEGIN
+      ALTER TYPE verification_status_enum ADD VALUE IF NOT EXISTS 'PENDING_REVIEW';
+    EXCEPTION WHEN duplicate_object THEN null; END $$;
+    DO $$ BEGIN
+      ALTER TYPE verification_status_enum ADD VALUE IF NOT EXISTS 'NEEDS_MORE_INFORMATION';
+    EXCEPTION WHEN duplicate_object THEN null; END $$;
+    DO $$ BEGIN
+      ALTER TYPE verification_status_enum ADD VALUE IF NOT EXISTS 'RESUBMITTED';
+    EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+    ALTER TABLE advocates
+      ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
+      ADD COLUMN IF NOT EXISTS missing_information TEXT,
+      ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP WITH TIME ZONE,
+      ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP WITH TIME ZONE,
+      ADD COLUMN IF NOT EXISTS reviewed_by_user_id UUID REFERENCES users(id);
+
+    CREATE TABLE IF NOT EXISTS advocate_verification_documents (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      advocate_id UUID NOT NULL REFERENCES advocates(id) ON DELETE CASCADE,
+      document_type VARCHAR(64) NOT NULL,
+      file_name VARCHAR(255) NOT NULL,
+      file_size_bytes BIGINT NOT NULL,
+      file_type VARCHAR(128) NOT NULL,
+      storage_driver VARCHAR(32) NOT NULL DEFAULT 's3',
+      s3_bucket VARCHAR(128),
+      s3_key VARCHAR(512) NOT NULL,
+      sha256_hex VARCHAR(64) NOT NULL,
+      is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS advocate_verification_events (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      advocate_id UUID NOT NULL REFERENCES advocates(id) ON DELETE CASCADE,
+      actor_user_id UUID REFERENCES users(id),
+      previous_status VARCHAR(64),
+      new_status VARCHAR(64) NOT NULL,
+      notes TEXT,
+      structured_data JSONB DEFAULT '{}'::jsonb,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_advocates_verification_enrolment ON advocates(verification_status, enrolment_date ASC);
+    CREATE INDEX IF NOT EXISTS idx_advocates_bar_state ON advocates(bar_state);
+    CREATE INDEX IF NOT EXISTS idx_advocates_primary_court ON advocates(primary_court);
+    CREATE INDEX IF NOT EXISTS idx_advocates_practice_areas ON advocates USING gin (practice_areas);
+    CREATE INDEX IF NOT EXISTS idx_advocates_languages ON advocates USING gin (languages_spoken);
+    CREATE INDEX IF NOT EXISTS idx_advocate_verif_docs_advocate_id ON advocate_verification_documents(advocate_id);
+    CREATE INDEX IF NOT EXISTS idx_advocate_verif_events_advocate_id ON advocate_verification_events(advocate_id, created_at DESC);
   `);
 
   await seedInitialData(db);
@@ -175,9 +266,14 @@ async function seedInitialData(db) {
       INSERT INTO statutory_provisions (act_name, act_year, section_number, section_title, section_body) VALUES
       ('Bharatiya Sakshya Adhiniyam', 2023, '63', 'Admissibility of electronic records', 'Any information contained in an electronic record which is printed on a paper, stored, recorded or copied in optical or magnetic media or semiconductor memory... shall be deemed to be also a document... subject to the Schedule.'),
       ('Negotiable Instruments Act', 1881, '138', 'Dishonour of cheque for insufficiency, etc., of funds in the account', 'Where any cheque drawn by a person on an account maintained by him with a banker for payment of any amount of money to another person... is returned by the bank unpaid...'),
+      ('Negotiable Instruments Act', 1881, '142', 'Cognizance of offences', 'Notwithstanding anything contained in the Code of Criminal Procedure, 1973, no court shall take cognizance of any offence punishable under section 138 except upon a complaint in writing...'),
       ('Limitation Act', 1963, 'Article 54', 'Specific performance of a contract', 'Three years from the date fixed for the performance, or, if no such date is fixed, when the plaintiff has notice that performance is refused.'),
       ('Limitation Act', 1963, 'Article 55', 'Compensation for the breach of any contract', 'Three years when the contract is broken or (where there are successive breaches) when the breach in respect of which the suit is instituted occurs.'),
-      ('Industrial Disputes Act', 1947, '25F', 'Conditions precedent to retrenchment of workmen', 'No workman employed in any industry who has been in continuous service for not less than one year under an employer shall be retrenched until the workman has been given one month notice in writing...');
+      ('Industrial Disputes Act', 1947, '25F', 'Conditions precedent to retrenchment of workmen', 'No workman employed in any industry who has been in continuous service for not less than one year under an employer shall be retrenched until the workman has been given one month notice in writing...'),
+      ('Payment of Wages Act', 1936, '15', 'Claims arising out of deductions from wages or delay in payment of wages', 'The State Government may appoint one or more persons to be the authority to hear and decide for any specified area all claims arising out of deductions from the wages...'),
+      ('Consumer Protection Act', 2019, '35', 'Manner in which complaint shall be made', 'A complaint, in relation to any goods sold or delivered or agreed to be sold or delivered or any service provided or agreed to be provided, may be filed with a District Commission...'),
+      ('Consumer Protection Act', 2019, '69', 'Limitation period', 'The District Commission, the State Commission or the National Commission shall not admit a complaint unless it is filed within two years from the date on which the cause of action has arisen.'),
+      ('Karnataka Rent Act', 1999, '31', 'Right to recover immediate possession of premises', 'Where a landlord who is in occupation of residential premises is required to vacate...');
     `);
   }
 
@@ -221,6 +317,9 @@ async function seedInitialData(db) {
         ($1, 'IN-ACT-1881-26', 'Negotiable Instruments Act, 1881', 'CENTRAL_ACT', 'Union of India', '2015.1', '1881-12-09', '1882-03-01', 'https://www.indiacode.nic.in/handle/123456789/2189', 'a3f5b2c8901234567890abcdef1234567890abcdef1234567890abcdef123456', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "amendmentsIncorporated": ["Act 26 of 2015", "Act 20 of 2018"]}'::jsonb),
         ($1, 'IN-ACT-2023-47', 'Bharatiya Sakshya Adhiniyam, 2023', 'CENTRAL_ACT', 'Union of India', '1.0', '2023-12-25', '2024-07-01', 'https://www.indiacode.nic.in/handle/123456789/20054', 'b7d2e4f61234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "repealsStatute": "Indian Evidence Act, 1872"}'::jsonb),
         ($1, 'IN-ACT-1963-36', 'Limitation Act, 1963', 'CENTRAL_ACT', 'Union of India', '1.0', '1963-10-05', '1964-01-01', 'https://www.indiacode.nic.in/handle/123456789/1564', 'c9e1f3a51234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "schedule": "Articles 1 to 137"}'::jsonb),
+        ($1, 'IN-ACT-2019-35', 'Consumer Protection Act, 2019', 'CENTRAL_ACT', 'Union of India', '1.0', '2019-08-09', '2020-07-20', 'https://www.indiacode.nic.in/handle/123456789/15256', 'f1a2b3c4567890abcdef1234567890abcdef1234567890abcdef1234567890ab', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "repealsStatute": "Consumer Protection Act, 1986"}'::jsonb),
+        ($1, 'IN-ACT-1936-04', 'Payment of Wages Act, 1936', 'CENTRAL_ACT', 'Union of India', '1.0', '1936-04-23', '1937-03-28', 'https://www.indiacode.nic.in/handle/123456789/2384', 'e2b3c4d51234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE"}'::jsonb),
+        ($1, 'IN-ACT-1999-34', 'Karnataka Rent Act, 1999', 'STATE_ACT', 'State of Karnataka', '1.0', '2001-11-27', '2001-12-31', 'https://www.indiacode.nic.in/handle/123456789/7391', 'd3c4b5a61234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"sourceRegistry": "IN-INDIACODE", "state": "Karnataka"}'::jsonb),
         ($2, '2020 INSC 452', 'Arjun Panditrao Khotkar v. Kailash Kushanrao Gorantyal', 'SUPREME_COURT_JUDGMENT', 'All India', '1.0', '2020-07-14', '2020-07-14', 'https://judgments.ecourts.gov.in/pdfsearch/?p=pdf_cache/2020/INSC/452.pdf', 'd4b8e2a11234567890abcdef1234567890abcdef1234567890abcdef12345678', 'IN_FORCE', '{"benchStrength": 3, "ratio": "Certificate under Section 65B(4) is condition precedent"}'::jsonb),
         ($2, '2014 INSC 582', 'Dashrath Rupsingh Rathod v. State of Maharashtra', 'SUPREME_COURT_JUDGMENT', 'All India', '1.0', '2014-08-01', '2014-08-01', 'https://judgments.ecourts.gov.in/pdfsearch/?p=pdf_cache/2014/INSC/582.pdf', 'e5c9f3b21234567890abcdef1234567890abcdef1234567890abcdef12345678', 'SUPERSEDED', '{"benchStrength": 3, "supersededBy": "Negotiable Instruments (Amendment) Act 2015"}'::jsonb);
       `, [icId, scId]);

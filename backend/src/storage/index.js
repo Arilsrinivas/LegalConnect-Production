@@ -133,12 +133,12 @@ class StorageService {
   /**
    * Put an object into storage.
    */
-  async putObject({ matterId, originalName, declaredMime, buffer, metadata = {} }) {
+  async putObject({ matterId, originalName, declaredMime, buffer, metadata = {}, objectKeyPrefix }) {
     this.validateFileSecurity(buffer, declaredMime, originalName);
 
     const safeName = this.sanitizeFilename(originalName);
     const docUuid = crypto.randomUUID();
-    const objectKey = `matters/${matterId}/${docUuid}/${safeName}`;
+    const objectKey = objectKeyPrefix ? `${objectKeyPrefix}/${docUuid}/${safeName}` : `matters/${matterId}/${docUuid}/${safeName}`;
     const sha256Digest = crypto.createHash('sha256').update(buffer).digest('hex');
 
     // Always maintain local disk cache for instant retrieval & offline resilience

@@ -13,14 +13,22 @@ const config = require('./config');
 const { getDatabase } = require('./db');
 
 const {
+  validatePasswordStrength,
   hashPassword,
   verifyPassword,
   generateToken,
+  getRefreshCookieOptions,
+  createSession,
+  rotateSession,
+  revokeSession,
+  authLimiter,
   authenticate,
   requireRole,
+  requireVerifiedAdvocate,
   authorizeMatterAccess,
   authorizeDocumentAccess
 } = require('./auth');
+const { recordAuditEvent } = require('./audit');
 
 const intake = require('./modules/intake');
 const advocates = require('./modules/advocates');
@@ -42,10 +50,42 @@ const upload = multer({
 
 const app = express();
 
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  const items = cookieHeader.split(';');
+  for (const item of items) {
+    const [name, ...rest] = item.trim().split('=');
+    if (name) {
+      cookies[name] = decodeURIComponent(rest.join('='));
+    }
+  }
+  return cookies;
+}
+
 // Middleware
-app.use(cors());
+const configuredCorsOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+
+const corsOptions = config.isProduction
+  ? {
+      origin: configuredCorsOrigins.length ? configuredCorsOrigins : false,
+      credentials: true
+    }
+  : {
+      origin: true,
+      credentials: true
+    };
+
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use((req, res, next) => {
+  req.cookies = parseCookies(req.headers.cookie);
+  next();
+});
 
 // Request ID Injection
 app.use((req, res, next) => {
@@ -53,6 +93,20 @@ app.use((req, res, next) => {
   res.setHeader('X-Request-Id', req.id);
   next();
 });
+
+function requireAuthRateLimit(req, res, next) {
+  const key = authLimiter.getKey(req);
+  const check = authLimiter.check(key);
+  if (!check.allowed) {
+    res.setHeader('Retry-After', check.retryAfterSeconds);
+    return res.status(429).json({
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many authentication attempts. Please try again after 15 minutes.'
+    });
+  }
+  next();
+}
+
 
 // 1. SYSTEM READINESS & HEALTH
 app.get(['/health', '/v1/health'], (req, res) => {
@@ -74,14 +128,30 @@ app.get(['/ready', '/v1/ready'], async (req, res) => {
 });
 
 // 2. AUTHENTICATION & USER MANAGEMENT
-app.post(['/auth/register', '/v1/auth/register'], async (req, res) => {
+app.post(['/auth/register', '/v1/auth/register'], requireAuthRateLimit, async (req, res) => {
   try {
-    const { role = 'LITIGANT', fullName, email, phoneNumber, password, preferredLanguage = 'en' } = req.body;
+    const { fullName, email, phoneNumber, password, preferredLanguage = 'en' } = req.body;
+    // CRITICAL SECURITY FIX: Never trust client-supplied role for public signup. Always force LITIGANT.
+    const role = 'LITIGANT';
+
     if (!fullName || !email || !password || !phoneNumber) {
       return res.status(400).json({ code: 'INVALID_REGISTRATION', message: 'fullName, email, password, and phoneNumber are required' });
     }
 
+    const passCheck = validatePasswordStrength(password);
+    if (!passCheck.isValid) {
+      return res.status(400).json({ code: 'WEAK_PASSWORD', message: passCheck.message });
+    }
+
     const db = await getDatabase();
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Check if account already exists
+    const existing = await db.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+    if (existing.rows.length > 0) {
+      return res.status(409).json({ code: 'USER_ALREADY_EXISTS', message: 'An account with this email already exists' });
+    }
+
     const phoneHash = crypto.createHash('sha256').update(phoneNumber).digest('hex');
     const maskedPhone = phoneNumber.slice(0, 3) + 'XXXXX' + phoneNumber.slice(-2);
 
@@ -89,24 +159,164 @@ app.post(['/auth/register', '/v1/auth/register'], async (req, res) => {
       `INSERT INTO users (role, full_name, email, phone_number_masked, phone_hash, preferred_language)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, role, full_name, email, phone_number_masked, preferred_language, created_at;`,
-      [role, fullName, email.toLowerCase(), maskedPhone, phoneHash, preferredLanguage]
+      [role, fullName, normalizedEmail, maskedPhone, phoneHash, preferredLanguage]
     );
     const user = userRes.rows[0];
 
-    const { salt, hash } = hashPassword(password);
+    const { salt, hash } = await hashPassword(password);
     await db.query(
       `INSERT INTO auth_credentials (user_id, password_hash, salt) VALUES ($1, $2, $3);`,
       [user.id, hash, salt]
     );
 
+    // Create session & HTTP-only refresh cookie
+    const session = await createSession({
+      userId: user.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      db
+    });
+    res.cookie('legalconnect_refresh', session.rawRefreshToken, getRefreshCookieOptions());
+
     const token = generateToken(user);
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: user.id,
+      actionType: 'AUTH_REGISTER_SUCCESS',
+      entityAffected: 'users',
+      entityId: user.id,
+      currentState: { id: user.id, role: user.role, email: user.email },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
     res.status(201).json({ user, token });
   } catch (err) {
-    res.status(500).json({ code: 'REGISTRATION_FAILED', message: err.message });
+    console.error('[AUTH ERROR] Registration failed:', err);
+    res.status(500).json({ code: 'REGISTRATION_FAILED', message: 'Registration failed due to an internal error. Please try again.' });
   }
 });
 
-app.post(['/auth/login', '/v1/auth/login'], async (req, res) => {
+// Controlled Advocate Onboarding Flow (Role = ADVOCATE, verification = PENDING)
+app.post(['/auth/register-advocate', '/v1/auth/register-advocate'], requireAuthRateLimit, async (req, res) => {
+  try {
+    const {
+      fullName,
+      email,
+      phoneNumber,
+      password,
+      barEnrolmentNo,
+      barState = 'Karnataka',
+      enrolmentYear = 2020,
+      primaryCourt = 'District Court',
+      admittedCourts = [],
+      academicDegrees = ['LL.B'],
+      practiceAreas = [],
+      languagesSpoken = ['en'],
+      preferredLanguage = 'en'
+    } = req.body;
+
+    if (!fullName || !email || !password || !phoneNumber || !barEnrolmentNo || !barState) {
+      return res.status(400).json({
+        code: 'INVALID_ADVOCATE_REGISTRATION',
+        message: 'fullName, email, password, phoneNumber, barEnrolmentNo, and barState are required'
+      });
+    }
+
+    const passCheck = validatePasswordStrength(password);
+    if (!passCheck.isValid) {
+      return res.status(400).json({ code: 'WEAK_PASSWORD', message: passCheck.message });
+    }
+
+    const db = await getDatabase();
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const existingUser = await db.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+    if (existingUser.rows.length > 0) {
+      return res.status(409).json({ code: 'USER_ALREADY_EXISTS', message: 'An account with this email already exists' });
+    }
+
+    const existingBar = await db.query('SELECT id FROM advocates WHERE bar_enrolment_no = $1', [barEnrolmentNo]);
+    if (existingBar.rows.length > 0) {
+      return res.status(409).json({ code: 'BAR_ENROLMENT_EXISTS', message: 'An advocate with this Bar enrolment number is already registered' });
+    }
+
+    const phoneHash = crypto.createHash('sha256').update(phoneNumber).digest('hex');
+    const maskedPhone = phoneNumber.slice(0, 3) + 'XXXXX' + phoneNumber.slice(-2);
+    const enrolmentDate = req.body.enrolmentDate || `${enrolmentYear}-01-01`;
+
+    const result = await db.withTransaction(async (client) => {
+      // 1. Create user with role ADVOCATE
+      const userRes = await client.query(
+        `INSERT INTO users (role, full_name, email, phone_number_masked, phone_hash, preferred_language)
+         VALUES ('ADVOCATE', $1, $2, $3, $4, $5)
+         RETURNING id, role, full_name, email, phone_number_masked, preferred_language, created_at;`,
+        [fullName, normalizedEmail, maskedPhone, phoneHash, preferredLanguage]
+      );
+      const user = userRes.rows[0];
+
+      // 2. Hash & store credentials
+      const { salt, hash } = await hashPassword(password);
+      await client.query(
+        `INSERT INTO auth_credentials (user_id, password_hash, salt) VALUES ($1, $2, $3);`,
+        [user.id, hash, salt]
+      );
+
+      // 3. Create advocate profile with verification_status = PENDING
+      const advRes = await client.query(
+        `INSERT INTO advocates
+         (id, bar_enrolment_no, bar_state, enrolment_date, primary_court, admitted_courts, academic_degrees, practice_areas, languages_spoken, verification_status, is_accepting_matters)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING', FALSE)
+         RETURNING *;`,
+        [user.id, barEnrolmentNo, barState, enrolmentDate, primaryCourt, admittedCourts, academicDegrees, practiceAreas, languagesSpoken]
+      );
+
+      return { user, advocate: advRes.rows[0] };
+    });
+
+    const session = await createSession({
+      userId: result.user.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      db
+    });
+    res.cookie('legalconnect_refresh', session.rawRefreshToken, getRefreshCookieOptions());
+
+    const token = generateToken(result.user);
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: result.user.id,
+      actionType: 'AUTH_REGISTER_SUCCESS',
+      entityAffected: 'users',
+      entityId: result.user.id,
+      currentState: { id: result.user.id, role: 'ADVOCATE', email: result.user.email, barEnrolmentNo, verificationStatus: 'PENDING' },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: result.user.id,
+      actionType: 'ADVOCATE_PROFILE_CREATED',
+      entityAffected: 'advocates',
+      entityId: result.user.id,
+      currentState: { advocateId: result.user.id, barEnrolmentNo, barState, verificationStatus: 'PENDING' },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    res.status(201).json({
+      user: result.user,
+      advocate: result.advocate,
+      token,
+      message: 'Advocate account created. Bar Council verification pending appraisal.'
+    });
+  } catch (err) {
+    console.error('[AUTH ERROR] Advocate registration failed:', err);
+    res.status(500).json({ code: 'ADVOCATE_REGISTRATION_FAILED', message: 'Advocate registration failed due to an internal error. Please try again.' });
+  }
+});
+
+app.post(['/auth/login', '/v1/auth/login'], requireAuthRateLimit, async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -114,24 +324,83 @@ app.post(['/auth/login', '/v1/auth/login'], async (req, res) => {
     }
 
     const db = await getDatabase();
+    const normalizedEmail = email.toLowerCase().trim();
+
     const userRes = await db.query(
       `SELECT u.id, u.role, u.full_name, u.email, u.is_active, c.password_hash, c.salt
        FROM users u
        JOIN auth_credentials c ON u.id = c.user_id
        WHERE u.email = $1;`,
-      [email.toLowerCase()]
+      [normalizedEmail]
     );
 
+    const emailHash = crypto.createHash('sha256').update(normalizedEmail).digest('hex');
+
     if (userRes.rows.length === 0) {
+      await recordAuditEvent({
+        matterId: null,
+        actorUserId: null,
+        actionType: 'AUTH_LOGIN_FAILURE',
+        entityAffected: 'users',
+        currentState: { emailHash, reason: 'USER_NOT_FOUND' },
+        clientIp: req.ip || '127.0.0.1'
+      });
       return res.status(401).json({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
     }
 
     const user = userRes.rows[0];
-    if (!verifyPassword(password, user.salt, user.password_hash)) {
+
+    if (!user.is_active) {
+      await recordAuditEvent({
+        matterId: null,
+        actorUserId: user.id,
+        actionType: 'AUTH_LOGIN_FAILURE',
+        entityAffected: 'users',
+        entityId: user.id,
+        currentState: { emailHash, reason: 'USER_INACTIVE' },
+        clientIp: req.ip || '127.0.0.1'
+      });
+      return res.status(403).json({ code: 'ACCOUNT_INACTIVE', message: 'Account is inactive or suspended. Please contact support.' });
+    }
+
+    const isMatch = await verifyPassword(password, user.salt, user.password_hash);
+    if (!isMatch) {
+      await recordAuditEvent({
+        matterId: null,
+        actorUserId: user.id,
+        actionType: 'AUTH_LOGIN_FAILURE',
+        entityAffected: 'users',
+        entityId: user.id,
+        currentState: { emailHash, reason: 'BAD_PASSWORD' },
+        clientIp: req.ip || '127.0.0.1'
+      });
       return res.status(401).json({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
     }
 
+    // Success: reset rate limit for this user
+    authLimiter.reset(authLimiter.getKey(req, normalizedEmail));
+
+    // Create session & HTTP-only refresh cookie
+    const session = await createSession({
+      userId: user.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      db
+    });
+    res.cookie('legalconnect_refresh', session.rawRefreshToken, getRefreshCookieOptions());
+
     const token = generateToken(user);
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: user.id,
+      actionType: 'AUTH_LOGIN_SUCCESS',
+      entityAffected: 'users',
+      entityId: user.id,
+      currentState: { id: user.id, role: user.role, email: user.email },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
     res.status(200).json({
       user: {
         id: user.id,
@@ -142,21 +411,150 @@ app.post(['/auth/login', '/v1/auth/login'], async (req, res) => {
       token
     });
   } catch (err) {
-    res.status(500).json({ code: 'LOGIN_FAILED', message: err.message });
+    console.error('[AUTH ERROR] Login failed:', err);
+    res.status(500).json({ code: 'LOGIN_FAILED', message: 'Login failed due to an internal error. Please try again.' });
+  }
+});
+
+app.post(['/auth/refresh', '/v1/auth/refresh'], async (req, res) => {
+  try {
+    let rawRefreshToken = (req.cookies && req.cookies.legalconnect_refresh) || null;
+
+    // Reject header-only refresh attempts in production.
+    // Non-production test/automated fallback is strictly gated by an explicit environment flag
+    // and CANNOT be enabled if config.isProduction or NODE_ENV === 'production'.
+    if (!rawRefreshToken && !config.isProduction && process.env.NODE_ENV !== 'production' && process.env.ALLOW_TEST_HEADER_REFRESH === 'true') {
+      rawRefreshToken = req.headers['x-refresh-token'] || null;
+    }
+
+    if (!rawRefreshToken) {
+      return res.status(401).json({ code: 'MISSING_REFRESH_TOKEN', message: 'No refresh token provided in HTTP-only cookie' });
+    }
+
+    const db = await getDatabase();
+    const result = await rotateSession({
+      rawRefreshToken,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      db
+    });
+
+    if (result.status === 'REUSE_DETECTED') {
+      res.clearCookie('legalconnect_refresh', getRefreshCookieOptions());
+      await recordAuditEvent({
+        matterId: null,
+        actorUserId: result.userId,
+        actionType: 'AUTH_SESSION_REVOKED',
+        entityAffected: 'user_sessions',
+        currentState: { reason: 'REUSE_DETECTED', userId: result.userId },
+        clientIp: req.ip || '127.0.0.1'
+      });
+      return res.status(401).json({
+        code: 'SESSION_REUSE_DETECTED',
+        message: 'Security notice: Session invalidated due to concurrent or repeated token reuse. Please log in again.'
+      });
+    }
+
+    if (result.status === 'EXPIRED' || result.status === 'INVALID_TOKEN' || result.status === 'USER_INACTIVE') {
+      res.clearCookie('legalconnect_refresh', getRefreshCookieOptions());
+      return res.status(401).json({
+        code: 'INVALID_REFRESH_TOKEN',
+        message: 'Refresh token has expired or is invalid. Please log in again.'
+      });
+    }
+
+    // Success: issue new rotated refresh cookie
+    res.cookie('legalconnect_refresh', result.newRawRefreshToken, getRefreshCookieOptions());
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: result.user.id,
+      actionType: 'AUTH_REFRESH',
+      entityAffected: 'user_sessions',
+      currentState: { userId: result.user.id },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    res.status(200).json({
+      user: result.user,
+      token: result.newAccessToken
+    });
+  } catch (err) {
+    console.error('[AUTH ERROR] Token refresh failed:', err);
+    res.status(500).json({ code: 'REFRESH_FAILED', message: 'Session refresh failed due to an internal error. Please log in again.' });
+  }
+});
+
+app.post(['/auth/logout', '/v1/auth/logout'], async (req, res) => {
+  try {
+    let rawRefreshToken = (req.cookies && req.cookies.legalconnect_refresh) || null;
+    if (!rawRefreshToken && !config.isProduction && process.env.NODE_ENV !== 'production' && process.env.ALLOW_TEST_HEADER_REFRESH === 'true') {
+      rawRefreshToken = req.headers['x-refresh-token'] || null;
+    }
+    let actorId = null;
+
+    if (rawRefreshToken) {
+      const db = await getDatabase();
+      await revokeSession({ rawRefreshToken, db });
+    }
+
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], config.JWT_SECRET);
+        actorId = decoded.id;
+      } catch (e) {
+        // Ignore expired or malformed access token on logout
+      }
+    }
+
+    res.clearCookie('legalconnect_refresh', getRefreshCookieOptions());
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: actorId,
+      actionType: 'AUTH_LOGOUT',
+      entityAffected: 'user_sessions',
+      currentState: { status: 'LOGGED_OUT' },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    res.status(200).json({ ok: true, message: 'Logged out successfully' });
+  } catch (err) {
+    console.error('[AUTH ERROR] Logout failed:', err);
+    res.status(500).json({ code: 'LOGOUT_FAILED', message: 'Logout failed due to an internal error.' });
   }
 });
 
 app.get(['/auth/me', '/v1/auth/me'], authenticate, (req, res) => {
-  res.status(200).json({ user: req.user });
+  const profile = {
+    id: req.user.id,
+    role: req.user.role,
+    fullName: req.user.full_name,
+    email: req.user.email,
+    isActive: req.user.is_active,
+    ...(req.user.role === 'ADVOCATE' ? { verificationStatus: req.user.verification_status } : {})
+  };
+  res.status(200).json({
+    ...profile,
+    user: profile
+  });
 });
+
 
 // 3. MULTILINGUAL INTAKE & DPDP CONSENT
 app.post(['/intake/process', '/v1/intake/process'], intake.handleIntakeProcess);
 app.post(['/consent', '/v1/consent'], authenticate, intake.handleRecordConsent);
 app.get(['/consent/rights', '/v1/consent/rights'], authenticate, intake.handleDataPrincipalSummary);
 
-// 4. VERIFIED ADVOCATES (BCI RULE 36 FACTUAL DIRECTORY)
+// 4. VERIFIED ADVOCATES (BCI RULE 36 FACTUAL DIRECTORY) & ONBOARDING
 app.get(['/advocates', '/v1/advocates'], advocates.listAdvocates);
+app.get(['/advocates/me', '/v1/advocates/me'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.getMyProfile);
+app.patch(['/advocates/me', '/v1/advocates/me'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.updateMyProfile);
+app.post(['/advocates/me/submit', '/v1/advocates/me/submit'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.submitVerification);
+app.get(['/advocates/me/documents', '/v1/advocates/me/documents'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.listMyVerificationDocuments);
+app.post(['/advocates/me/documents', '/v1/advocates/me/documents'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), upload.single('file'), advocates.uploadVerificationDocument);
+app.get(['/advocates/documents/:documentId', '/v1/advocates/documents/:documentId'], authenticate, advocates.getVerificationDocumentContent);
 app.get(['/advocates/:id', '/v1/advocates/:id'], advocates.getAdvocateProfile);
 app.post(['/advocates/verify', '/v1/advocates/verify'], authenticate, requireRole('ADVOCATE', 'SYSTEM_ADMIN'), advocates.submitVerification);
 
@@ -169,6 +567,9 @@ app.get(['/matters/:id/timeline', '/v1/matters/:id/timeline'], authenticate, aut
 app.get(['/matters/:id/messages', '/v1/matters/:id/messages'], authenticate, authorizeMatterAccess, matters.listMessages);
 app.post(['/matters/:id/messages', '/v1/matters/:id/messages'], authenticate, authorizeMatterAccess, matters.postMessage);
 app.post(['/matters/:id/advocate', '/v1/matters/:id/advocate'], authenticate, authorizeMatterAccess, matters.assignAdvocateToMatter);
+app.get(['/matters/:id/clarifications', '/v1/matters/:id/clarifications'], authenticate, authorizeMatterAccess, intake.getClarifications);
+app.post(['/matters/:id/clarifications', '/v1/matters/:id/clarifications'], authenticate, authorizeMatterAccess, intake.submitClarifications);
+app.get(['/matters/:id/intake', '/v1/matters/:id/intake'], authenticate, authorizeMatterAccess, intake.getMatterIntake);
 
 // 6. CASEGRAPH KNOWLEDGE TOPOLOGY & OPERATIONS
 app.get(['/matters/:id/graph', '/v1/matters/:id/graph'], authenticate, authorizeMatterAccess, casegraph.getCaseGraphTopology);
@@ -187,12 +588,15 @@ app.post(['/matters/:id/instructions', '/v1/matters/:id/instructions'], authenti
 app.post(['/matters/:id/instructions/:instructionId/sign', '/v1/matters/:id/instructions/:instructionId/sign'], authenticate, authorizeMatterAccess, casegraph.signLawyerInstruction);
 
 // 7. EVIDENCE VAULT & BSA 2023 SEC 63 CERTIFICATES
-app.post(['/matters/:id/evidence/upload', '/v1/matters/:id/evidence/upload'], authenticate, authorizeMatterAccess, upload.single('file'), evidence.uploadEvidenceDocument);
-app.get(['/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
-app.post(['/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
-app.get(['/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
-app.post(['/evidence/:documentId/signed-token', '/v1/evidence/:documentId/signed-token'], authenticate, authorizeDocumentAccess, evidence.generateSignedDownloadToken);
-app.delete(['/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.deleteEvidenceDocument);
+app.post(['/matters/:id/documents', '/v1/matters/:id/documents', '/matters/:id/evidence/upload', '/v1/matters/:id/evidence/upload', '/matters/:id/evidence', '/v1/matters/:id/evidence'], authenticate, authorizeMatterAccess, upload.single('file'), evidence.uploadEvidenceDocument);
+app.get(['/matters/:id/documents', '/v1/matters/:id/documents', '/matters/:id/evidence', '/v1/matters/:id/evidence'], authenticate, authorizeMatterAccess, evidence.listEvidenceDocuments);
+app.get(['/documents/:id', '/v1/documents/:id', '/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.getDocumentDetails);
+app.get(['/documents/:id/verify', '/v1/documents/:id/verify', '/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
+app.post(['/documents/:id/verify', '/v1/documents/:id/verify', '/evidence/:documentId/verify', '/v1/evidence/:documentId/verify'], authenticate, authorizeDocumentAccess, evidence.verifyDocumentHash);
+app.post(['/documents/:id/certificate', '/v1/documents/:id/certificate', '/evidence/:documentId/certificate', '/v1/evidence/:documentId/certificate'], authenticate, authorizeDocumentAccess, evidence.generateBsaCertificate);
+app.get(['/documents/:id/download', '/v1/documents/:id/download', '/evidence/:documentId/download', '/v1/evidence/:documentId/download'], authenticate, authorizeDocumentAccess, evidence.downloadEvidenceDocument);
+app.post(['/documents/:id/signed-token', '/v1/documents/:id/signed-token', '/evidence/:documentId/signed-token', '/v1/evidence/:documentId/signed-token'], authenticate, authorizeDocumentAccess, evidence.generateSignedDownloadToken);
+app.delete(['/documents/:id', '/v1/documents/:id', '/evidence/:documentId', '/v1/evidence/:documentId'], authenticate, authorizeDocumentAccess, evidence.deleteEvidenceDocument);
 app.get(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.listEvidenceRequests);
 app.post(['/matters/:id/evidence-requests', '/v1/matters/:id/evidence-requests'], authenticate, authorizeMatterAccess, evidence.createEvidenceRequest);
 app.post(['/matters/:id/evidence-requests/:requestId/fulfill', '/v1/matters/:id/evidence-requests/:requestId/fulfill'], authenticate, authorizeMatterAccess, evidence.fulfillEvidenceRequest);
@@ -238,7 +642,13 @@ app.get(['/matters/:id/cnr/hearings', '/v1/matters/:id/cnr/hearings'], authentic
 
 // 14. ADMIN CONSOLE & COMPLIANCE
 app.get(['/admin/advocates', '/v1/admin/advocates'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listAdvocatesAdmin);
+app.get(['/admin/advocates/:id', '/v1/admin/advocates/:id'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.getAdvocateReviewDetails);
+app.post(['/admin/advocates/:id/approve', '/v1/admin/advocates/:id/approve'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.approveAdvocate);
+app.post(['/admin/advocates/:id/reject', '/v1/admin/advocates/:id/reject'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.rejectAdvocate);
+app.post(['/admin/advocates/:id/request-information', '/v1/admin/advocates/:id/request-information'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.requestAdvocateInformation);
+app.post(['/admin/advocates/:id/suspend', '/v1/admin/advocates/:id/suspend'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.suspendAdvocate);
 app.patch(['/admin/advocates/:id/verification', '/v1/admin/advocates/:id/verification', '/admin/advocates/:id/status', '/v1/admin/advocates/:id/status'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.setAdvocateVerification);
+app.get(['/admin/advocates/:id/documents/:documentId', '/v1/admin/advocates/:id/documents/:documentId'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), advocates.getVerificationDocumentContent);
 app.get(['/admin/documents', '/v1/admin/documents'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.listDocumentsForModeration);
 app.patch(['/admin/documents/:id/status', '/v1/admin/documents/:id/status'], authenticate, requireRole('SYSTEM_ADMIN', 'SME_ADMIN'), admin.moderateDocument);
 app.post(['/privacy/requests', '/v1/privacy/requests'], authenticate, admin.submitPrivacyRequest);
@@ -264,7 +674,7 @@ for (const cand of frontendCandidates) {
 
 const API_PREFIXES = [
   '/v1', '/auth', '/matters', '/intake', '/advocates', '/admin',
-  '/billing', '/evidence', '/health', '/ready', '/statutes',
+  '/billing', '/evidence', '/documents', '/health', '/ready', '/statutes',
   '/citations', '/appointments', '/notifications', '/payments',
   '/authoritative', '/consent', '/privacy'
 ];

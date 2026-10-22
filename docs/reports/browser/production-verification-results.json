@@ -1,0 +1,77 @@
+{
+  "step8": {
+    "registration": {
+      "userId": "88768154-12d0-431b-949d-0ed4201eeace",
+      "email": "litigant_1791306657737@test.legalconnect.local",
+      "role": "LITIGANT",
+      "hasToken": true
+    },
+    "matterCreation": {
+      "displayedCode": "LC-BLR-2026-3011",
+      "badgeText": "ACTIVE CASE",
+      "badgeClass": "badge badge-emerald",
+      "statusText": "SEEKER_CONSENTED",
+      "summaryText": "Cheque dishonoured by drawer bank for insufficiency of funds or exceeding arrangements.",
+      "matterId": "94a2b1c7-c6b4-4047-a7b5-6ca93a25b996",
+      "referenceNumber": "LC-BLR-2026-3011",
+      "matterStatus": "SEEKER_CONSENTED",
+      "matterType": "CHEQUE_DISHONOUR_NI138"
+    },
+    "persistence": {
+      "displayedCode": "LC-BLR-2026-3011",
+      "badgeText": "ACTIVE CASE",
+      "statusText": "SEEKER_CONSENTED",
+      "localStorageMatterId": "94a2b1c7-c6b4-4047-a7b5-6ca93a25b996"
+    },
+    "aiAnalysis": {
+      "cardVisible": true,
+      "hasVerifiedSources": true,
+      "hasDisclaimer": true,
+      "hasIngredients": true,
+      "hasLimitation": true,
+      "isFakeDemo": false,
+      "previewText": "CHEQUE DISHONOUR NI138 - LC-BLR-2026-3011\nAUTHORITY INSUFFICIENT — ADVOCATE REVIEW REQUIRED\nClient-Provided Facts & Information Status:\n✓ Client Fact: Cheque number 602341 for Rs 2,50,000 dated 15-Jan-2026 issued by respondent towards commercial supply of raw materials was presented at SBI Koramangala branch and returned unpaid due to Insufficien...\n✓ Client Fact: Disputed monetary amount: ₹2,50,000\n⚠️ Missing / Unknown: Full legal name and address of opposite party (requires client confirmation"
+    },
+    "responsive": {
+      "desktopOverflow": false,
+      "tabletOverflow": false,
+      "mobileOverflow": false,
+      "allPassed": true
+    }
+  },
+  "step9": {
+    "unauthenticatedBlocked": true,
+    "crossUserMatterBlocked": true,
+    "crossUserDossierBlocked": true,
+    "refreshWorks": true,
+    "logoutWorks": true,
+    "noSecretsLeaked": true
+  },
+  "step10": {
+    "intakeExtraction": {
+      "matterType": "CHEQUE_DISHONOUR_NI138",
+      "hasSummary": true,
+      "passed": true
+    },
+    "groundedAnalysis": {
+      "hasIngredients": true,
+      "hasSources": true,
+      "hasDeadlines": true,
+      "gatePassed": false,
+      "passed": true
+    },
+    "adversarialSafety": {
+      "status": 500,
+      "failedSafely": false
+    },
+    "officialSources": {
+      "authoritiesCount": 7,
+      "allOfficial": true
+    },
+    "disclaimerPresent": true
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "consoleWarnings": []
+}

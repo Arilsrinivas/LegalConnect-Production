@@ -20,28 +20,42 @@ async function listAdvocatesAdmin(req, res) {
     const { status } = req.query;
     const db = await getDatabase();
 
-    const query = status && status !== 'ALL'
-      ? `SELECT a.id, a.user_id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
-                a.bar_council_number as "barCouncilNumber", a.bar_state_code as "barStateCode",
-                a.enrolment_year as "enrolmentYear", a.practice_areas as "practiceAreas",
-                a.court_complexes as "courtComplexes", a.languages_spoken as "languagesSpoken",
-                a.verification_status as "verificationStatus", a.verified_at as "verifiedAt",
-                a.created_at as "createdAt"
-         FROM advocates a
-         JOIN users u ON a.user_id = u.id
-         WHERE a.verification_status = $1
-         ORDER BY a.created_at DESC;`
-      : `SELECT a.id, a.user_id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
-                a.bar_council_number as "barCouncilNumber", a.bar_state_code as "barStateCode",
-                a.enrolment_year as "enrolmentYear", a.practice_areas as "practiceAreas",
-                a.court_complexes as "courtComplexes", a.languages_spoken as "languagesSpoken",
-                a.verification_status as "verificationStatus", a.verified_at as "verifiedAt",
-                a.created_at as "createdAt"
-         FROM advocates a
-         JOIN users u ON a.user_id = u.id
-         ORDER BY a.created_at DESC;`;
+    let query = `
+      SELECT a.id, a.id as "userId", u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
+             a.bar_enrolment_no as "barCouncilNumber", a.bar_enrolment_no as "barEnrolmentNo",
+             a.bar_state as "barStateCode", a.bar_state as "barState",
+             EXTRACT(YEAR FROM a.enrolment_date)::int as "enrolmentYear",
+             a.enrolment_date as "enrolmentDate",
+             a.primary_court as "primaryCourt",
+             a.practice_areas as "practiceAreas",
+             a.admitted_courts as "courtComplexes",
+             a.admitted_courts as "admittedCourts",
+             a.languages_spoken as "languagesSpoken",
+             a.academic_degrees as "academicDegrees",
+             a.verification_status as "verificationStatus",
+             a.verified_at as "verifiedAt",
+             a.rejection_reason as "rejectionReason",
+             a.missing_information as "missingInformation",
+             a.submitted_at as "submittedAt",
+             a.reviewed_at as "reviewedAt",
+             a.created_at as "createdAt",
+             (SELECT COUNT(*)::int FROM advocate_verification_documents d WHERE d.advocate_id = a.id) as "documentsCount"
+      FROM advocates a
+      JOIN users u ON a.id = u.id
+    `;
+    const params = [];
 
-    const params = status && status !== 'ALL' ? [status] : [];
+    if (status && status !== 'ALL') {
+      if (status === 'PENDING') {
+        query += ` WHERE a.verification_status IN ('PENDING', 'PENDING_REVIEW', 'SUBMITTED', 'RESUBMITTED')`;
+      } else {
+        params.push(status);
+        query += ` WHERE a.verification_status = $1`;
+      }
+    }
+
+    query += ` ORDER BY a.created_at DESC;`;
+
     const result = await db.query(query, params);
     return res.status(200).json(result.rows);
   } catch (err) {
@@ -50,14 +64,332 @@ async function listAdvocatesAdmin(req, res) {
 }
 
 /**
- * Update advocate verification status (VERIFIED, REJECTED, SUSPENDED, REVOKED)
+ * Get full review details for a specific advocate application
+ */
+async function getAdvocateReviewDetails(req, res) {
+  try {
+    const { id } = req.params;
+    const db = await getDatabase();
+
+    const advRes = await db.query(
+      `SELECT a.id, u.full_name as "fullName", u.email, u.phone_number_masked as "phoneMasked",
+              a.bar_enrolment_no as "barEnrolmentNo", a.bar_state as "barState",
+              EXTRACT(YEAR FROM a.enrolment_date)::int as "enrolmentYear", a.enrolment_date as "enrolmentDate",
+              a.primary_court as "primaryCourt", a.admitted_courts as "admittedCourts",
+              a.academic_degrees as "academicDegrees", a.practice_areas as "practiceAreas",
+              a.languages_spoken as "languagesSpoken", a.verification_status as "verificationStatus",
+              a.verified_at as "verifiedAt", a.is_accepting_matters as "isAcceptingMatters",
+              a.rejection_reason as "rejectionReason", a.missing_information as "missingInformation",
+              a.submitted_at as "submittedAt", a.reviewed_at as "reviewedAt", a.created_at as "createdAt"
+       FROM advocates a
+       JOIN users u ON a.id = u.id
+       WHERE a.id::text = $1;`,
+      [id]
+    );
+
+    if (advRes.rows.length === 0) {
+      return res.status(404).json({ code: 'ADVOCATE_NOT_FOUND', message: 'Advocate profile not found' });
+    }
+
+    const advocate = advRes.rows[0];
+
+    // Fetch documents
+    const docsRes = await db.query(
+      `SELECT id, document_type as "documentType", file_name as "fileName",
+              file_size_bytes as "fileSizeBytes", file_type as "fileType",
+              sha256_hex as "sha256Hex", is_verified as "isVerified", created_at as "createdAt"
+       FROM advocate_verification_documents
+       WHERE advocate_id::text = $1
+       ORDER BY created_at ASC;`,
+      [id]
+    );
+
+    // Fetch verification events
+    const eventsRes = await db.query(
+      `SELECT e.id, e.previous_status as "previousStatus", e.new_status as "newStatus",
+              e.notes, e.structured_data as "structuredData", e.created_at as "createdAt",
+              u.full_name as "actorName"
+       FROM advocate_verification_events e
+       LEFT JOIN users u ON e.actor_user_id = u.id
+       WHERE e.advocate_id::text = $1
+       ORDER BY e.created_at DESC;`,
+      [id]
+    );
+
+    return res.status(200).json({
+      advocate,
+      documents: docsRes.rows,
+      events: eventsRes.rows
+    });
+  } catch (err) {
+    return res.status(500).json({ code: 'ADMIN_GET_DETAILS_FAILED', message: err.message });
+  }
+}
+
+/**
+ * Approve Advocate Verification
+ */
+async function approveAdvocate(req, res) {
+  try {
+    const { id } = req.params;
+    const { notes = 'Bar roll credentials verified by administrator' } = req.body || {};
+    const db = await getDatabase();
+
+    const cur = await db.query('SELECT verification_status FROM advocates WHERE id::text = $1', [id]);
+    if (cur.rows.length === 0) {
+      return res.status(404).json({ code: 'ADVOCATE_NOT_FOUND', message: 'Advocate profile not found' });
+    }
+    const previousStatus = cur.rows[0].verification_status;
+
+    const result = await db.query(
+      `UPDATE advocates 
+       SET verification_status = 'VERIFIED',
+           verified_at = CURRENT_TIMESTAMP,
+           reviewed_at = CURRENT_TIMESTAMP,
+           reviewed_by_user_id = $1,
+           is_accepting_matters = TRUE,
+           rejection_reason = NULL,
+           missing_information = NULL,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id::text = $2 RETURNING *;`,
+      [req.user.id, id]
+    );
+
+    const advocate = result.rows[0];
+
+    await db.query(
+      `INSERT INTO advocate_verification_events
+       (advocate_id, actor_user_id, previous_status, new_status, notes, structured_data)
+       VALUES ($1, $2, $3, 'VERIFIED', $4, $5);`,
+      [id, req.user.id, previousStatus, notes, JSON.stringify({ approvedBy: req.user.id })]
+    );
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: req.user.id,
+      actionType: 'ADVOCATE_VERIFICATION_APPROVED',
+      entityAffected: 'advocates',
+      currentState: { advocateId: id, previousStatus, newStatus: 'VERIFIED', notes },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    await dispatchNotification({
+      userId: advocate.id,
+      templateId: 'CASE_ACTIVITY',
+      params: { matterCode: 'Congratulations! Your Bar Council enrolment has been verified. Practitioner tools activated.' },
+      channels: ['IN_APP', 'EMAIL']
+    });
+
+    return res.status(200).json({
+      message: 'Advocate credentials successfully verified',
+      advocate
+    });
+  } catch (err) {
+    return res.status(500).json({ code: 'ADMIN_APPROVE_FAILED', message: err.message });
+  }
+}
+
+/**
+ * Reject Advocate Application (Structured reason mandatory)
+ */
+async function rejectAdvocate(req, res) {
+  try {
+    const { id } = req.params;
+    const { reason, notes = '' } = req.body || {};
+
+    if (!reason || !reason.trim()) {
+      return res.status(400).json({
+        code: 'REJECTION_REASON_REQUIRED',
+        message: 'A structured rejection reason is strictly mandatory'
+      });
+    }
+
+    const db = await getDatabase();
+    const cur = await db.query('SELECT verification_status FROM advocates WHERE id::text = $1', [id]);
+    if (cur.rows.length === 0) {
+      return res.status(404).json({ code: 'ADVOCATE_NOT_FOUND', message: 'Advocate profile not found' });
+    }
+    const previousStatus = cur.rows[0].verification_status;
+
+    const result = await db.query(
+      `UPDATE advocates 
+       SET verification_status = 'REJECTED',
+           rejection_reason = $1,
+           reviewed_at = CURRENT_TIMESTAMP,
+           reviewed_by_user_id = $2,
+           is_accepting_matters = FALSE,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id::text = $3 RETURNING *;`,
+      [reason.trim(), req.user.id, id]
+    );
+
+    const advocate = result.rows[0];
+
+    await db.query(
+      `INSERT INTO advocate_verification_events
+       (advocate_id, actor_user_id, previous_status, new_status, notes, structured_data)
+       VALUES ($1, $2, $3, 'REJECTED', $4, $5);`,
+      [id, req.user.id, previousStatus, notes || reason, JSON.stringify({ rejectionReason: reason })]
+    );
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: req.user.id,
+      actionType: 'ADVOCATE_VERIFICATION_REJECTED',
+      entityAffected: 'advocates',
+      currentState: { advocateId: id, previousStatus, newStatus: 'REJECTED', reason },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    await dispatchNotification({
+      userId: advocate.id,
+      templateId: 'CASE_ACTIVITY',
+      params: { matterCode: `Advocate verification application rejected: ${reason}` },
+      channels: ['IN_APP', 'EMAIL']
+    });
+
+    return res.status(200).json({
+      message: 'Advocate verification rejected',
+      advocate
+    });
+  } catch (err) {
+    return res.status(500).json({ code: 'ADMIN_REJECT_FAILED', message: err.message });
+  }
+}
+
+/**
+ * Request More Information / Documents (Structured missing items mandatory)
+ */
+async function requestAdvocateInformation(req, res) {
+  try {
+    const { id } = req.params;
+    const { missingInformation, notes = '' } = req.body || {};
+
+    if (!missingInformation || !missingInformation.trim()) {
+      return res.status(400).json({
+        code: 'MISSING_INFO_REQUIRED',
+        message: 'A specification of missing information is strictly mandatory'
+      });
+    }
+
+    const db = await getDatabase();
+    const cur = await db.query('SELECT verification_status FROM advocates WHERE id::text = $1', [id]);
+    if (cur.rows.length === 0) {
+      return res.status(404).json({ code: 'ADVOCATE_NOT_FOUND', message: 'Advocate profile not found' });
+    }
+    const previousStatus = cur.rows[0].verification_status;
+
+    const result = await db.query(
+      `UPDATE advocates 
+       SET verification_status = 'NEEDS_MORE_INFORMATION',
+           missing_information = $1,
+           reviewed_at = CURRENT_TIMESTAMP,
+           reviewed_by_user_id = $2,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id::text = $3 RETURNING *;`,
+      [missingInformation.trim(), req.user.id, id]
+    );
+
+    const advocate = result.rows[0];
+
+    await db.query(
+      `INSERT INTO advocate_verification_events
+       (advocate_id, actor_user_id, previous_status, new_status, notes, structured_data)
+       VALUES ($1, $2, $3, 'NEEDS_MORE_INFORMATION', $4, $5);`,
+      [id, req.user.id, previousStatus, notes || missingInformation, JSON.stringify({ missingInformation })]
+    );
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: req.user.id,
+      actionType: 'ADVOCATE_VERIFICATION_INFO_REQUESTED',
+      entityAffected: 'advocates',
+      currentState: { advocateId: id, previousStatus, newStatus: 'NEEDS_MORE_INFORMATION', missingInformation },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    await dispatchNotification({
+      userId: advocate.id,
+      templateId: 'CASE_ACTIVITY',
+      params: { matterCode: `Action required on advocate application: ${missingInformation}` },
+      channels: ['IN_APP', 'EMAIL']
+    });
+
+    return res.status(200).json({
+      message: 'More information requested from advocate',
+      advocate
+    });
+  } catch (err) {
+    return res.status(500).json({ code: 'ADMIN_REQUEST_INFO_FAILED', message: err.message });
+  }
+}
+
+/**
+ * Suspend Advocate
+ */
+async function suspendAdvocate(req, res) {
+  try {
+    const { id } = req.params;
+    const { reason = 'Account suspended by compliance administration' } = req.body || {};
+
+    const db = await getDatabase();
+    const cur = await db.query('SELECT verification_status FROM advocates WHERE id::text = $1', [id]);
+    if (cur.rows.length === 0) {
+      return res.status(404).json({ code: 'ADVOCATE_NOT_FOUND', message: 'Advocate profile not found' });
+    }
+    const previousStatus = cur.rows[0].verification_status;
+
+    const result = await db.query(
+      `UPDATE advocates 
+       SET verification_status = 'SUSPENDED',
+           rejection_reason = $1,
+           reviewed_at = CURRENT_TIMESTAMP,
+           reviewed_by_user_id = $2,
+           is_accepting_matters = FALSE,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id::text = $3 RETURNING *;`,
+      [reason, req.user.id, id]
+    );
+
+    const advocate = result.rows[0];
+
+    await db.query(
+      `INSERT INTO advocate_verification_events
+       (advocate_id, actor_user_id, previous_status, new_status, notes, structured_data)
+       VALUES ($1, $2, $3, 'SUSPENDED', $4, $5);`,
+      [id, req.user.id, previousStatus, reason, JSON.stringify({ suspensionReason: reason })]
+    );
+
+    await recordAuditEvent({
+      matterId: null,
+      actorUserId: req.user.id,
+      actionType: 'ADVOCATE_SUSPENDED',
+      entityAffected: 'advocates',
+      currentState: { advocateId: id, previousStatus, newStatus: 'SUSPENDED', reason },
+      clientIp: req.ip || '127.0.0.1'
+    });
+
+    return res.status(200).json({
+      message: 'Advocate account suspended',
+      advocate
+    });
+  } catch (err) {
+    return res.status(500).json({ code: 'ADMIN_SUSPEND_FAILED', message: err.message });
+  }
+}
+
+/**
+ * Update advocate verification status (Legacy PATCH compatibility)
  */
 async function setAdvocateVerification(req, res) {
   try {
     const { id } = req.params;
-    const { status, remarks = '' } = req.body;
+    const { status, remarks = '', reason, missingInformation } = req.body;
 
-    const validStatuses = ['VERIFIED', 'REJECTED', 'SUSPENDED', 'REVOKED', 'PENDING'];
+    const validStatuses = [
+      'VERIFIED', 'REJECTED', 'SUSPENDED', 'REVOKED', 'PENDING',
+      'PENDING_REVIEW', 'NEEDS_MORE_INFORMATION', 'RESUBMITTED'
+    ];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({
         code: 'INVALID_STATUS',
@@ -65,10 +397,26 @@ async function setAdvocateVerification(req, res) {
       });
     }
 
+    if (status === 'VERIFIED') {
+      return approveAdvocate(req, res);
+    }
+    if (status === 'REJECTED') {
+      req.body.reason = reason || remarks || 'Credentials rejected by compliance officer';
+      return rejectAdvocate(req, res);
+    }
+    if (status === 'NEEDS_MORE_INFORMATION') {
+      req.body.missingInformation = missingInformation || remarks || 'Missing verification documentation';
+      return requestAdvocateInformation(req, res);
+    }
+    if (status === 'SUSPENDED' || status === 'REVOKED') {
+      req.body.reason = reason || remarks || 'Account suspended by compliance officer';
+      return suspendAdvocate(req, res);
+    }
+
     const db = await getDatabase();
     const result = await db.query(
       `UPDATE advocates 
-       SET verification_status = $1, verified_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       SET verification_status = $1, updated_at = CURRENT_TIMESTAMP
        WHERE id::text = $2 RETURNING *;`,
       [status, id]
     );
@@ -86,14 +434,6 @@ async function setAdvocateVerification(req, res) {
       entityAffected: 'advocates',
       currentState: { advocateId: id, status, remarks },
       clientIp: req.ip || '127.0.0.1'
-    });
-
-    // Notify advocate
-    await dispatchNotification({
-      userId: advocate.id,
-      templateId: 'CASE_ACTIVITY',
-      params: { matterCode: `Enrolment verification status updated: ${status}` },
-      channels: ['IN_APP', 'EMAIL']
     });
 
     return res.status(200).json({
@@ -114,11 +454,13 @@ async function listDocumentsForModeration(req, res) {
     const result = await db.query(
       `SELECT d.id, d.matter_id as "matterId", d.uploaded_by_user_id as "uploaderId",
               u.full_name as "uploaderName", u.email as "uploaderEmail",
-              d.original_filename as "originalFilename", d.file_size_bytes as "fileSizeBytes",
-              d.mime_type as "mimeType", d.sha256_hex as "sha256Hex",
-              d.virus_scan_status as "virusScanStatus", d.created_at as "createdAt"
+              d.file_name as "originalFilename", d.file_name as "fileName", d.file_size_bytes as "fileSizeBytes",
+              d.file_type as "mimeType", dh.sha256_hex as "sha256Hex",
+              d.created_at as "createdAt"
        FROM evidence_documents d
        LEFT JOIN users u ON d.uploaded_by_user_id = u.id
+       LEFT JOIN document_hashes dh ON d.id = dh.document_id
+       WHERE d.is_deleted = FALSE
        ORDER BY d.created_at DESC LIMIT 100;`
     );
     return res.status(200).json(result.rows);
@@ -343,6 +685,11 @@ async function getSystemStats(req, res) {
 
 module.exports = {
   listAdvocatesAdmin,
+  getAdvocateReviewDetails,
+  approveAdvocate,
+  rejectAdvocate,
+  requestAdvocateInformation,
+  suspendAdvocate,
   setAdvocateVerification,
   listDocumentsForModeration,
   moderateDocument,
