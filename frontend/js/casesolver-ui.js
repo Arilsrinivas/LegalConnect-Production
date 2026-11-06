@@ -40,7 +40,7 @@ class CaseSolverUI {
   }
 
   async loadDossier(matterId) {
-    if (!matterId || !window.api) return;
+    if (!matterId || String(matterId).startsWith('PREVIEW') || !window.api || !window.api.currentUser) return;
     try {
       const dossier = await window.api.getDossier(matterId);
       if (dossier) {

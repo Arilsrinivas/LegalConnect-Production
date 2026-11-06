@@ -68,9 +68,10 @@ class EvidenceVaultManager {
   }
 
   async loadDocuments(matterId) {
-    if (!matterId) {
-      this.currentMatterId = null;
+    if (!matterId || String(matterId).startsWith('PREVIEW') || !window.api || !window.api.currentUser) {
+      this.currentMatterId = matterId || null;
       this.documents = [...this.defaultDemoDocs];
+      this.isLoading = false;
       this.render();
       return;
     }

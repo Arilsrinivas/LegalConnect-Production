@@ -37,7 +37,17 @@ const CATEGORY_MAP = {
   matrimonial: 'FAMILY_MATRIMONIAL',
   family: 'FAMILY_MATRIMONIAL',
   commercial: 'COMMERCIAL_DISPUTE',
-  civil: 'GENERAL_CIVIL'
+  civil: 'GENERAL_CIVIL',
+  cyber: 'CRIMINAL_DEFENSE',
+  scam: 'CRIMINAL_DEFENSE',
+  fraud: 'CRIMINAL_DEFENSE',
+  upi: 'CRIMINAL_DEFENSE',
+  criminal: 'CRIMINAL_DEFENSE',
+  property: 'GENERAL_CIVIL',
+  land: 'GENERAL_CIVIL',
+  encroachment: 'GENERAL_CIVIL',
+  divorce: 'FAMILY_MATRIMONIAL',
+  mact: 'MOTOR_ACCIDENT_CLAIMS'
 };
 
 const VALID_STATE_TRANSITIONS = {
@@ -134,6 +144,7 @@ async function createMatter(req, res) {
     let parties = [];
     let statutes = [];
     let courts = [];
+    let parsedData = null;
 
     if (intakeId) {
       const intakeRes = await db.query('SELECT * FROM intake_records WHERE id = $1', [intakeId]);
@@ -149,12 +160,16 @@ async function createMatter(req, res) {
       courts = intake.recommended_courts || [];
     } else {
       const parsed = parseGrievanceNarrative(rawNarrative, preferredLanguage);
+      parsedData = parsed;
       resolvedMatterType = parsed.matterType;
       resolvedSummary = parsed.plainLanguageSummary;
       claims = parsed.extractedClaims;
       parties = parsed.extractedParties;
       statutes = parsed.governingStatutes;
       courts = parsed.recommendedCourts;
+    }
+    if (!parsedData && rawNarrative) {
+      parsedData = parseGrievanceNarrative(rawNarrative, preferredLanguage);
     }
 
     // Allow category / matterType override if valid
@@ -260,10 +275,11 @@ async function createMatter(req, res) {
         );
       }
 
-      // 5. Initialize root CaseGraph node
-      await client.query(
+      // 5. Initialize Comprehensive CaseGraph Topology (Nodes & Edges)
+      const matterNodeRes = await client.query(
         `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
-         VALUES ($1, 'MATTER', $2, $3);`,
+         VALUES ($1, 'MATTER', $2, $3)
+         RETURNING id;`,
         [
           newMatter.id,
           newMatter.title,
@@ -276,6 +292,105 @@ async function createMatter(req, res) {
           })
         ]
       );
+      const matterNodeId = matterNodeRes.rows[0].id;
+
+      // 5A. Insert Litigant Party Node
+      const litigantName = req.user.full_name || 'Citizen';
+      const litigantNodeRes = await client.query(
+        `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+         VALUES ($1, 'PARTY', $2, $3)
+         RETURNING id;`,
+        [newMatter.id, `${litigantName} (Litigant)`, JSON.stringify({ role: 'Complainant', userId: req.user.id })]
+      );
+      await client.query(
+        `INSERT INTO case_graph_edges (matter_id, source_node_id, target_node_id, edge_type, properties)
+         VALUES ($1, $2, $3, 'BINDS_PARTY', '{}');`,
+        [newMatter.id, litigantNodeRes.rows[0].id, matterNodeId]
+      );
+
+      // 5B. Insert Respondent Party Node
+      const respondent = (parties && parties[1]) || { name: 'Opposite Party', role: 'Respondent' };
+      const respNodeRes = await client.query(
+        `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+         VALUES ($1, 'PARTY', $2, $3)
+         RETURNING id;`,
+        [newMatter.id, `${respondent.name} (${respondent.role || 'Respondent'})`, JSON.stringify(respondent)]
+      );
+      await client.query(
+        `INSERT INTO case_graph_edges (matter_id, source_node_id, target_node_id, edge_type, properties)
+         VALUES ($1, $2, $3, 'BINDS_PARTY', '{}');`,
+        [newMatter.id, respNodeRes.rows[0].id, matterNodeId]
+      );
+
+      // 5C. Insert Court Forum Node
+      const forumName = (courts && courts[0]) || 'City Civil Court, Bengaluru';
+      const courtNodeRes = await client.query(
+        `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+         VALUES ($1, 'COURT_FORUM', $2, $3)
+         RETURNING id;`,
+        [newMatter.id, forumName, JSON.stringify({ jurisdictionState, jurisdictionDistrict })]
+      );
+      await client.query(
+        `INSERT INTO case_graph_edges (matter_id, source_node_id, target_node_id, edge_type, properties)
+         VALUES ($1, $2, $3, 'FILED_IN', '{}');`,
+        [newMatter.id, matterNodeId, courtNodeRes.rows[0].id]
+      );
+
+      // 5D. Insert Claim Nodes and link to Matter
+      let primaryClaimNodeId = null;
+      const initialClaims = claims && claims.length > 0 ? claims.slice(0, 3) : [resolvedSummary || 'Grievance Claim'];
+      for (let i = 0; i < initialClaims.length; i++) {
+        const claimText = initialClaims[i];
+        const claimNodeRes = await client.query(
+          `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+           VALUES ($1, 'CLAIM', $2, $3)
+           RETURNING id;`,
+          [newMatter.id, claimText, JSON.stringify({ claimIndex: i })]
+        );
+        if (i === 0) primaryClaimNodeId = claimNodeRes.rows[0].id;
+        await client.query(
+          `INSERT INTO case_graph_edges (matter_id, source_node_id, target_node_id, edge_type, properties)
+           VALUES ($1, $2, $3, 'HAS_CLAIM', '{}');`,
+          [newMatter.id, matterNodeId, claimNodeRes.rows[0].id]
+        );
+      }
+
+      // 5E. Insert Governing Statutes and link to Primary Claim
+      let primaryStatuteNodeId = null;
+      const initialStatutes = statutes && statutes.length > 0 ? statutes.slice(0, 2) : ['Applicable Statutory Law'];
+      for (let j = 0; j < initialStatutes.length; j++) {
+        const statuteText = initialStatutes[j];
+        const statuteNodeRes = await client.query(
+          `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+           VALUES ($1, 'STATUTORY_SECTION', $2, $3)
+           RETURNING id;`,
+          [newMatter.id, statuteText, JSON.stringify({ statuteIndex: j })]
+        );
+        if (j === 0) primaryStatuteNodeId = statuteNodeRes.rows[0].id;
+        if (primaryClaimNodeId) {
+          await client.query(
+            `INSERT INTO case_graph_edges (matter_id, source_node_id, target_node_id, edge_type, properties)
+             VALUES ($1, $2, $3, 'GOVERNED_BY', '{}');`,
+            [newMatter.id, primaryClaimNodeId, statuteNodeRes.rows[0].id]
+          );
+        }
+      }
+
+      // 5F. Insert Procedural Deadline Node
+      const deadlineDesc = (parsedData && parsedData.limitation && parsedData.limitation.countdown) || 'Limitation Tracking';
+      const deadlineNodeRes = await client.query(
+        `INSERT INTO case_graph_nodes (matter_id, node_type, label, properties)
+         VALUES ($1, 'PROCEDURAL_DEADLINE', $2, $3)
+         RETURNING id;`,
+        [newMatter.id, `Deadline: ${deadlineDesc}`, JSON.stringify(parsedData?.limitation || {})]
+      );
+      if (primaryStatuteNodeId) {
+        await client.query(
+          `INSERT INTO case_graph_edges (matter_id, source_node_id, target_node_id, edge_type, properties)
+           VALUES ($1, $2, $3, 'CALCULATES_DEADLINE', '{}');`,
+          [newMatter.id, primaryStatuteNodeId, deadlineNodeRes.rows[0].id]
+        );
+      }
 
       return newMatter;
     });
@@ -291,7 +406,7 @@ async function createMatter(req, res) {
       clientIp: req.ip || '127.0.0.1'
     });
 
-    // 7. Return canonical matter payload
+    // 7. Return rich canonical matter payload
     return res.status(201).json({
       id: matter.id,
       referenceNumber: matter.reference_number,
@@ -302,8 +417,17 @@ async function createMatter(req, res) {
       assignedAdvocateId: matter.assigned_advocate_id,
       jurisdictionState: matter.jurisdiction_state,
       jurisdictionDistrict: matter.jurisdiction_district,
+      jurisdictionCourt: `${matter.jurisdiction_district}, ${matter.jurisdiction_state}`,
       matterSummary: matter.matter_summary,
       cnrNumber: matter.cnr_number,
+      extractedClaims: claims,
+      extractedParties: parties,
+      governingStatutes: statutes,
+      plainLanguageSummary: resolvedSummary,
+      recommendedCourts: courts,
+      checklist: parsedData?.checklist || [],
+      nextAction: parsedData?.nextAction || null,
+      limitation: parsedData?.limitation || null,
       createdAt: matter.created_at,
       updatedAt: matter.updated_at
     });
@@ -372,7 +496,8 @@ async function getMatterDetail(req, res) {
 
     // Attach structured intake data if available
     const intakeRes = await db.query(
-      `SELECT i.id, i.narrative_text, i.structured_facts, i.clarifying_questions, i.clarification_answers
+      `SELECT i.id, i.narrative_text, i.structured_facts, i.clarifying_questions, i.clarification_answers,
+              i.extracted_claims, i.extracted_parties, i.governing_statutes, i.plain_language_summary, i.recommended_courts
        FROM intake_records i
        JOIN case_graph_nodes n ON n.matter_id = $1 AND n.node_type = 'MATTER'
        WHERE (n.properties->>'intakeId')::text = i.id::text OR i.matter_id = $1
@@ -387,6 +512,31 @@ async function getMatterDetail(req, res) {
       payload.structuredFacts = intakeRow.structured_facts || {};
       payload.clarifyingQuestions = intakeRow.clarifying_questions || [];
       payload.clarificationAnswers = intakeRow.clarification_answers || [];
+      payload.extractedClaims = intakeRow.extracted_claims || [];
+      payload.extractedParties = intakeRow.extracted_parties || [];
+      payload.governingStatutes = intakeRow.governing_statutes || [];
+      payload.plainLanguageSummary = intakeRow.plain_language_summary || '';
+      payload.recommendedCourts = intakeRow.recommended_courts || [];
+
+      if (intakeRow.narrative_text) {
+        const parsedAgain = parseGrievanceNarrative(intakeRow.narrative_text);
+        payload.checklist = parsedAgain.checklist || [];
+        payload.nextAction = parsedAgain.nextAction || null;
+        payload.limitation = parsedAgain.limitation || null;
+      }
+    }
+
+    if (!payload.extractedClaims || payload.extractedClaims.length === 0) {
+      const textToParse = payload.intakeNarrative || payload.matterSummary || payload.title || payload.matterType || '';
+      const parsedFromSummary = parseGrievanceNarrative(textToParse);
+      payload.extractedClaims = parsedFromSummary.extractedClaims;
+      payload.extractedParties = parsedFromSummary.extractedParties;
+      payload.governingStatutes = parsedFromSummary.governingStatutes;
+      payload.plainLanguageSummary = payload.plainLanguageSummary || payload.matterSummary || parsedFromSummary.plainLanguageSummary;
+      payload.recommendedCourts = parsedFromSummary.recommendedCourts;
+      payload.checklist = parsedFromSummary.checklist;
+      payload.nextAction = parsedFromSummary.nextAction;
+      payload.limitation = parsedFromSummary.limitation;
     }
 
     return res.status(200).json(payload);

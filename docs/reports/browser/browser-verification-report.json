@@ -1,8 +1,8 @@
 {
   "gateName": "Gate BV: Real-Browser Verification",
-  "timestamp": "2026-10-31T18:48:13.617Z",
+  "timestamp": "2026-11-06T04:31:29.151Z",
   "status": "PASSED",
-  "targetUrl": "https://legalconnect.calmstacks.co.in",
+  "targetUrl": "http://localhost:8085",
   "browser": "Google Chrome (Headless Automation)",
   "viewportsTested": [
     "1280x800 (Desktop)",
@@ -125,7 +125,7 @@
     },
     {
       "type": "error",
-      "text": "Failed to load resource: the server responded with a status of 401 ()"
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
     },
     {
       "type": "warn",

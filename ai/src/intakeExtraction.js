@@ -38,6 +38,24 @@ const MATTER_CATEGORIES = {
     governingStatutes: ['Commercial Courts Act, 2015', 'Indian Contract Act, 1872'],
     recommendedCourts: ['Dedicated Commercial Court, Bengaluru']
   },
+  CRIMINAL_DEFENSE: {
+    category: 'CRIMINAL_PENAL',
+    relationship: 'Complainant and Accused',
+    governingStatutes: ['Information Technology Act, 2000 (Section 66C/66D)', 'Bharatiya Nyaya Sanhita, 2023 (Section 318 - Cheating) / IPC Section 420', 'Bharatiya Sakshya Adhiniyam, 2023 (Section 63)'],
+    recommendedCourts: ['Cyber Crime Police Station / Court of Additional Chief Metropolitan Magistrate, Bengaluru']
+  },
+  FAMILY_MATRIMONIAL: {
+    category: 'FAMILY_MATRIMONIAL',
+    relationship: 'Spouses and Family Members',
+    governingStatutes: ['Hindu Marriage Act, 1955 (Section 13) / Special Marriage Act, 1954', 'Protection of Women from Domestic Violence Act, 2005 (Section 12/18)', 'Family Courts Act, 1984'],
+    recommendedCourts: ['Principal Family Court, Bengaluru']
+  },
+  MOTOR_ACCIDENT_CLAIMS: {
+    category: 'MOTOR_ACCIDENT',
+    relationship: 'Injured Claimant and Vehicle Insurer/Driver',
+    governingStatutes: ['Motor Vehicles Act, 1988 (Section 166)', 'Motor Vehicles (Amendment) Act, 2019', 'Limitation Act, 1963'],
+    recommendedCourts: ['Motor Accident Claims Tribunal (MACT), Court of Small Causes, Bengaluru']
+  },
   SUMMARY_CONTRACT_DEBT: {
     category: 'DEBT_RECOVERY',
     relationship: 'Creditor and Debtor',
@@ -157,7 +175,14 @@ function extractDocumentsMentioned(text) {
     { name: 'Appointment Letter / Employment Contract', patterns: ['appointment letter', 'offer letter', 'employment contract', 'ನೇಮಕಾತಿ ಪತ್ರ', 'अपॉइंटमेंट लेटर'] },
     { name: 'Salary Slips / Bank Statement', patterns: ['salary slip', 'pay slip', 'bank statement', 'ವೇತನ ಚೀಟಿ', 'सैलरी स्लिप'] },
     { name: 'Purchase Invoice / Receipt', patterns: ['invoice', 'bill', 'receipt', 'ಖರೀದಿ ಬಿಲ್', 'बिल', 'रसीद'] },
-    { name: 'Warranty Card / Guarantee', patterns: ['warranty', 'guarantee', 'ಖಾತರಿ ಕಾರ್ಡ್', 'वारंटी'] }
+    { name: 'Warranty Card / Guarantee', patterns: ['warranty', 'guarantee', 'ಖಾತರಿ ಕಾರ್ಡ್', 'वारंटी'] },
+    { name: 'Bank Statement / UTR Transaction Proof', patterns: ['utr', 'bank statement', 'transaction id', 'screenshot', 'ಹಣ ಕಡಿತ', 'यूटीआर'] },
+    { name: 'Cyber Crime Portal Acknowledgement', patterns: ['cybercrime', '1930', 'acknowledgement number', 'portal complaint', 'ದೂರು ಸಂಖ್ಯೆ'] },
+    { name: 'Marriage Certificate / Wedding Proof', patterns: ['marriage certificate', 'wedding card', 'marriage registration', 'ಮದುವೆ ಪ್ರಮಾಣಪತ್ರ', 'शादी का प्रमाण पत्र'] },
+    { name: 'Police FIR / Detailed Accident Report (DAR)', patterns: ['fir', 'dar', 'accident report', 'panchanama', 'ಪ್ರಥಮ ಮಾಹಿತಿ ವರದಿ', 'एफआईआर'] },
+    { name: 'Hospital Discharge Summary / Medical Bills', patterns: ['discharge summary', 'medical bills', 'hospital bill', 'doctor prescription', 'ಡಿಸ್ಚಾರ್ಜ್ ಸಮ್ಮರಿ', 'मेडिकल बिल'] },
+    { name: 'Registered Title Deed / Sale Deed', patterns: ['sale deed', 'title deed', 'partition deed', 'ಕ್ರಯಪತ್ರ', 'ಖಾತಾ', 'बैनामा', 'रजिस्ट्री'] },
+    { name: 'Promissory Note / Loan Agreement', patterns: ['promissory note', 'pro note', 'loan agreement', 'debt acknowledgment', 'ಪ್ರಾಮಿಸರಿ ನೋಟ್', 'प्रॉमिसरी नोट'] }
   ];
 
   for (const item of docKeywords) {
@@ -229,18 +254,43 @@ function extractStructuredFacts(narrativeText, language = 'en', options = {}) {
   const hasHindiSalary = (/वेतन|सैलरी|नौकरी|नियोक्ता|बकाया/.test(cleanNarrative)) || (/मालिक/.test(cleanNarrative) && !hasHindiRent);
   const hasHindiCheque = /चेक|बाउंस|अनादर|खाता/.test(cleanNarrative);
 
-  const hasRent = lower.includes('rent') || lower.includes('landlord') || lower.includes('tenant') || lower.includes('eviction') || lower.includes('deposit');
-  const hasSalary = (lower.includes('salary') || lower.includes('unpaid') || lower.includes('wages') || lower.includes('relieving letter') || lower.includes('employment')) && !hasRent;
+  const hasRent = lower.includes('rent') || lower.includes('landlord') || lower.includes('tenant') || lower.includes('eviction') || lower.includes('deposit') || lower.includes('lease');
+  const hasSalary = (lower.includes('salary') || lower.includes('unpaid') || lower.includes('wages') || lower.includes('relieving letter') || lower.includes('employment') || lower.includes('employer') || lower.includes('gratuity')) && !hasRent;
   const hasCheque = lower.includes('cheque') || lower.includes('dishonour') || lower.includes('bounce') || lower.includes('138');
-  const hasConsumer = lower.includes('defective') || lower.includes('refund') || lower.includes('consumer') || lower.includes('warranty');
+  const hasConsumer = lower.includes('defective') || lower.includes('refund') || lower.includes('consumer') || lower.includes('warranty') || lower.includes('builder') || lower.includes('rera') || lower.includes('delayed possession');
   const hasCommercial = lower.includes('commercial') || lower.includes('contract breach') || lower.includes('vendor') || lower.includes('supply agreement');
+
+  // Extended domain patterns
+  const hasKannadaCyber = /ಸೈಬರ್|ವಂಚನೆ|ಮೋಸ|ಹ್ಯಾಕ್|ಯುಪಿಐ|ಟೆಲಿಗ್ರಾಂ|ವಾಟ್ಸಾಪ್|ಓಟಿಪಿ/.test(cleanNarrative);
+  const hasHindiCyber = /साइबर|धोखाधड़ी|फ्रॉड|ठगी|यूपीआई|टेलीग्राम|व्हाट्सएप|ओटीपी|हैक/.test(cleanNarrative);
+  const hasCyber = lower.includes('cyber') || lower.includes('upi') || lower.includes('scam') || lower.includes('phishing') || lower.includes('telegram') || lower.includes('whatsapp scam') || lower.includes('otp') || lower.includes('hacked') || lower.includes('online fraud') || lower.includes('fake link');
+
+  const hasKannadaFamily = /ವಿಚ್ಛೇದನ|ಗಂಡ|ಹೆಂಡತಿ|ಮದುವೆ|ವರದಕ್ಷಿಣೆ|ಗೃಹಹಿಂಸೆ|ಜೀವನಾಂಶ|ಮಗುವಿನ ಪಾಲನೆ/.test(cleanNarrative);
+  const hasHindiFamily = /तलाक|पति|पत्नी|विवाह|शादी|दहेज|घरेलू हिंसा|भरण-पोषण|गुजारा भत्ता|कस्टडी/.test(cleanNarrative);
+  const hasFamily = lower.includes('divorce') || lower.includes('husband') || lower.includes('wife') || lower.includes('marriage') || lower.includes('dowry') || lower.includes('domestic violence') || lower.includes('498a') || lower.includes('maintenance') || lower.includes('alimony') || lower.includes('child custody');
+
+  const hasKannadaAccident = /ಅಪಘಾತ|ಡಿಕ್ಕಿ|ವಾಹನ|ರಸ್ತೆ ಅಪಘಾತ|ಚಾಲಕ|ಗಾಯ|ಹಿಟ್ ಅಂಡ್ ರನ್/.test(cleanNarrative);
+  const hasHindiAccident = /सड़क दुर्घटना|एक्सीडेंट|टक्कर|वाहन|लापरवाही|चोट|मुआवजा|एमएसीटी/.test(cleanNarrative);
+  const hasAccident = lower.includes('accident') || lower.includes('hit and run') || lower.includes('mact') || lower.includes('rash driving') || lower.includes('bus hit') || lower.includes('car hit') || lower.includes('collision');
+
+  const hasKannadaDebt = /ಸಾಲ|ಬಾಕಿ ಹಣ|ವಸೂಲಾತಿ|ಪ್ರಾಮಿಸರಿ ನೋಟ್/.test(cleanNarrative);
+  const hasHindiDebt = /ऋण|उधार|कर्ज|बकाया वसूली|प्रॉमिसरी नोट/.test(cleanNarrative);
+  const hasDebt = lower.includes('promissory note') || lower.includes('pro-note') || lower.includes('loan repayment') || lower.includes('unpaid loan') || lower.includes('debt recovery');
 
   if (hasKannadaCheque || hasHindiCheque || hasCheque) {
     matterType = 'CHEQUE_DISHONOUR_NI138';
+  } else if (hasKannadaCyber || hasHindiCyber || hasCyber) {
+    matterType = 'CRIMINAL_DEFENSE';
+  } else if (hasKannadaFamily || hasHindiFamily || hasFamily) {
+    matterType = 'FAMILY_MATRIMONIAL';
+  } else if (hasKannadaAccident || hasHindiAccident || hasAccident) {
+    matterType = 'MOTOR_ACCIDENT_CLAIMS';
   } else if (hasKannadaRent || hasHindiRent || hasRent) {
     matterType = 'TENANCY_DISPUTE';
   } else if (hasKannadaSalary || hasHindiSalary || hasSalary) {
     matterType = 'EMPLOYMENT_DISPUTE';
+  } else if (hasKannadaDebt || hasHindiDebt || hasDebt) {
+    matterType = 'SUMMARY_CONTRACT_DEBT';
   } else if (hasConsumer) {
     matterType = 'CONSUMER_COMPLAINT';
   } else if (hasCommercial) {
@@ -453,6 +503,57 @@ function generateClarifyingQuestions(structuredFacts, language = 'en') {
             ? 'संस्था में आपका अंतिम कार्य दिवस (Last Working Day) कौन सा था?'
             : 'What was your last working day or the month of unpaid wages?'),
         whyNeeded: 'Limitation under Section 15 of Payment of Wages Act is 12 months.'
+      });
+    }
+  } else if (matterType === 'CRIMINAL_DEFENSE') {
+    if (!monetaryAmount.disputedAmount) {
+      questions.push({
+        id: 'q_fraud_amount',
+        targetField: 'monetaryAmount.disputedAmount',
+        question: language === 'kn'
+          ? 'ವಂಚನೆಯಾದ ಅಥವಾ ಖಾತೆಯಿಂದ ಕಡಿತಗೊಂಡ ಒಟ್ಟು ಮೊತ್ತ ಎಷ್ಟು?'
+          : (language === 'hi'
+            ? 'धोखाधड़ी में ट्रांसफर या कटी हुई कुल राशि कितनी है?'
+            : 'What is the total monetary amount lost or deducted in this fraud?'),
+        whyNeeded: 'Determines whether police station or designated cyber crime unit has jurisdiction.'
+      });
+    }
+    if (!importantDates.incidentDate && questions.length < 2) {
+      questions.push({
+        id: 'q_fraud_date',
+        targetField: 'importantDates.incidentDate',
+        question: language === 'kn'
+          ? 'ಈ ವಂಚನೆಯ ವಹಿವಾಟು ಯಾವ ದಿನಾಂಕದಂದು ನಡೆಯಿತು?'
+          : (language === 'hi'
+            ? 'यह धोखाधड़ी का लेन-देन किस तारीख को हुआ?'
+            : 'On what date and time did this fraudulent transaction take place?'),
+        whyNeeded: 'Immediate reporting within 24-48 hours is vital for bank lien freeze.'
+      });
+    }
+  } else if (matterType === 'FAMILY_MATRIMONIAL') {
+    if (!importantDates.incidentDate) {
+      questions.push({
+        id: 'q_marriage_date',
+        targetField: 'importantDates.incidentDate',
+        question: language === 'kn'
+          ? 'ನಿಮ್ಮ ಮದುವೆ ಯಾವಾಗ ನಡೆಯಿತು ಅಥವಾ ನೀವು ಯಾವಾಗ ಪ್ರತ್ಯೇಕವಾಗಿ ವಾಸಿಸಲು ಪ್ರಾರಂಭಿಸಿದ್ದೀರಿ?'
+          : (language === 'hi'
+            ? 'विवाह किस तारीख को हुआ था अथवा आप दोनों कब से अलग रह रहे हैं?'
+            : 'When did your marriage take place, or since what date have you been living separately?'),
+        whyNeeded: 'Establishes jurisdiction and statutory periods required under family enactments.'
+      });
+    }
+  } else if (matterType === 'MOTOR_ACCIDENT_CLAIMS') {
+    if (!importantDates.incidentDate) {
+      questions.push({
+        id: 'q_accident_date',
+        targetField: 'importantDates.incidentDate',
+        question: language === 'kn'
+          ? 'ಅಪಘಾತ ಸಂಭವಿಸಿದ ನಿಖರ ದಿನಾಂಕ ಯಾವುದು?'
+          : (language === 'hi'
+            ? 'दुर्घटना किस तारीख को घटित हुई?'
+            : 'On what exact date did this vehicular accident occur?'),
+        whyNeeded: 'MACT claim petition has a strict 6-month statutory filing limitation.'
       });
     }
   } else {

@@ -339,7 +339,7 @@ class LegalConnectApp {
 
       if (role === 'LITIGANT' && window.casegraphVis) {
         setTimeout(() => {
-          window.casegraphVis.render(this.defaultCaseGraph);
+          window.casegraphVis.render(this.currentCaseGraph || (this.currentMatter ? this.buildDynamicCaseGraph(this.currentMatter) : this.defaultCaseGraph));
         }, 50);
       }
 
@@ -552,7 +552,7 @@ class LegalConnectApp {
       techAccordion.addEventListener('toggle', () => {
         if (techAccordion.open && window.casegraphVis) {
           setTimeout(() => {
-            window.casegraphVis.render(this.defaultCaseGraph);
+            window.casegraphVis.render(this.currentCaseGraph || (this.currentMatter ? this.buildDynamicCaseGraph(this.currentMatter) : this.defaultCaseGraph));
           }, 50);
         }
       });
@@ -721,28 +721,31 @@ class LegalConnectApp {
     const user = window.api ? window.api.currentUser : null;
 
     if (!user) {
-      // Demo preview mode: formulate sample claim for prospective litigant
-      let matterType = 'CHEQUE_DISHONOUR_NI138';
-      let summary = 'Dishonour of Cheque under Section 138 Negotiable Instruments Act';
-      let forum = 'JMFC / Metropolitan Magistrate Court, Bengaluru';
+      // Dynamic Preview Mode: Accurately parse ANY citizen legal narrative
+      const lang = (window.I18n && window.I18n.currentLanguage) || 'en';
+      const parsed = this.parseClientGrievance(text, lang);
 
-      const lower = text.toLowerCase();
-      if (lower.includes('salary') || lower.includes('ವೇತನ') || lower.includes('ಸಂಬಳ') || lower.includes('वेतन')) {
-        matterType = 'EMPLOYMENT_DISPUTE';
-        summary = 'Unpaid Wage Arrears under Payment of Wages Act, 1936';
-        forum = 'Labour Court, Bengaluru';
-      } else if (lower.includes('rent') || lower.includes('ಬಾಡಿಗೆ') || lower.includes('किराया')) {
-        matterType = 'TENANCY_DISPUTE';
-        summary = 'Recovery of Tenancy Security Deposit';
-        forum = 'Court of Small Causes, Bengaluru';
-      }
+      const previewMatter = {
+        id: `PREVIEW-${Date.now().toString().slice(-4)}`,
+        referenceNumber: `PREVIEW-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+        title: parsed.extractedClaims[0] || 'Legal Grievance Assessment',
+        matterType: parsed.matterType,
+        matterSummary: parsed.plainLanguageSummary,
+        jurisdictionCourt: parsed.recommendedCourts[0] || 'City Civil Court, Bengaluru',
+        jurisdictionState: 'Karnataka',
+        jurisdictionDistrict: 'Bengaluru Urban',
+        status: 'SEEKER_CONSENTED',
+        extractedClaims: parsed.extractedClaims,
+        extractedParties: parsed.extractedParties,
+        governingStatutes: parsed.governingStatutes,
+        recommendedCourts: parsed.recommendedCourts,
+        checklist: parsed.checklist,
+        limitation: parsed.limitation,
+        nextAction: parsed.nextAction
+      };
 
-      const sumPill = document.getElementById('matterSummaryPill');
-      if (sumPill) sumPill.textContent = summary;
-      const forumPill = document.getElementById('matterForumPill');
-      if (forumPill) forumPill.textContent = forum;
-      const statusPill = document.getElementById('matterStatusPill');
-      if (statusPill) statusPill.textContent = 'SEEKER_CONSENTED';
+      this.applyMatterToUI(previewMatter);
+
       const resultCard = document.getElementById('intakeResultsCard');
       if (resultCard) {
         resultCard.style.display = 'block';
@@ -751,9 +754,9 @@ class LegalConnectApp {
         }, 100);
       }
 
-      // Save draft in memory and prompt login/registration
-      this.pendingIntakeDraft = { narrative: text };
-      this.showToast('Grievance analyzed in demo mode. Sign in or register to persist your case.');
+      // Save draft in memory and notify prospective litigant
+      this.pendingIntakeDraft = { narrative: text, previewMatter };
+      this.showToast('Grievance analyzed dynamically. Sign in or register to persist your case workspace.');
       return;
     }
 
@@ -856,6 +859,69 @@ class LegalConnectApp {
     }
   }
 
+  buildDynamicCaseGraph(matter) {
+    if (!matter) return this.defaultCaseGraph;
+    const ref = matter.referenceNumber || matter.id || 'LC-BLR-2026';
+    const user = window.api ? window.api.currentUser : null;
+    const userName = (user && user.fullName) || 'Citizen Litigant';
+    const courtName = matter.jurisdictionCourt || (matter.jurisdictionDistrict ? `${matter.jurisdictionDistrict}, ${matter.jurisdictionState || 'Karnataka'}` : 'Jurisdictional Civil Court');
+
+    const claims = Array.isArray(matter.extractedClaims) && matter.extractedClaims.length > 0
+      ? matter.extractedClaims.slice(0, 3)
+      : [matter.matterSummary || matter.title || 'Actionable Legal Claim'];
+
+    const statutes = Array.isArray(matter.governingStatutes) && matter.governingStatutes.length > 0
+      ? matter.governingStatutes.slice(0, 2)
+      : ['Applicable Indian Statutory Enactment'];
+
+    const parties = Array.isArray(matter.extractedParties) && matter.extractedParties.length > 1
+      ? matter.extractedParties
+      : [{ role: 'Complainant', name: userName }, { role: 'Opposite Party', name: 'Respondent / Named Entity' }];
+
+    const respondentName = parties[1]?.name || 'Opposite Party';
+    const respondentRole = parties[1]?.role || 'Respondent';
+
+    const nodes = [
+      { id: 'node-matter', nodeType: 'MATTER', label: ref },
+      { id: 'node-litigant', nodeType: 'PARTY', label: `${userName} (Litigant)` },
+      { id: 'node-respondent', nodeType: 'PARTY', label: `${respondentName} (${respondentRole})` },
+      { id: 'node-court', nodeType: 'COURT_FORUM', label: courtName }
+    ];
+
+    const edges = [
+      { sourceNodeId: 'node-litigant', targetNodeId: 'node-matter', edgeType: 'BINDS_PARTY' },
+      { sourceNodeId: 'node-respondent', targetNodeId: 'node-matter', edgeType: 'BINDS_PARTY' },
+      { sourceNodeId: 'node-matter', targetNodeId: 'node-court', edgeType: 'FILED_IN' }
+    ];
+
+    claims.forEach((c, i) => {
+      const cId = `node-claim-${i}`;
+      nodes.push({ id: cId, nodeType: 'CLAIM', label: c });
+      edges.push({ sourceNodeId: 'node-matter', targetNodeId: cId, edgeType: 'HAS_CLAIM' });
+    });
+
+    statutes.forEach((s, i) => {
+      const sId = `node-statute-${i}`;
+      nodes.push({ id: sId, nodeType: 'STATUTORY_SECTION', label: s });
+      edges.push({ sourceNodeId: 'node-claim-0', targetNodeId: sId, edgeType: 'GOVERNED_BY' });
+    });
+
+    const deadlineDesc = (matter.limitation && matter.limitation.countdown) || 'Statutory Limitation Tracking';
+    nodes.push({ id: 'node-deadline', nodeType: 'PROCEDURAL_DEADLINE', label: deadlineDesc });
+    edges.push({ sourceNodeId: 'node-statute-0', targetNodeId: 'node-deadline', edgeType: 'CALCULATES_DEADLINE' });
+
+    const docs = Array.isArray(matter.checklist) && matter.checklist.length > 0
+      ? matter.checklist.slice(0, 2)
+      : [{ name: 'Primary Legal Evidence' }];
+
+    docs.forEach((d, i) => {
+      const dId = `node-doc-${i}`;
+      nodes.push({ id: dId, nodeType: 'EVIDENCE_DOCUMENT', label: d.name });
+      edges.push({ sourceNodeId: 'node-claim-0', targetNodeId: dId, edgeType: 'SUBSTANTIATED_BY' });
+    });
+
+    return { nodes, edges };
+  }
   applyMatterToUI(matter) {
     if (!matter) return;
     this.currentMatterId = matter.id;
@@ -895,26 +961,85 @@ class LegalConnectApp {
       titleEl.textContent = `Citizen Legal Workspace: ${displayName} • ${matter.referenceNumber || matter.id}`;
     }
 
-    // Determine type for intake model checklist & next actions
-    let type = 'cheque';
+    // Determine type for intake model checklist & next actions (All 11 categories + Dynamic)
+    let type = 'civil';
     const mType = (matter.matterType || '').toUpperCase();
-    if (mType.includes('EMPLOYMENT') || mType.includes('SALARY')) {
+    if (mType.includes('CHEQUE') || mType.includes('NI138')) {
+      type = 'cheque';
+    } else if (mType.includes('EMPLOYMENT') || mType.includes('SALARY') || mType.includes('WAGE')) {
       type = 'salary';
-    } else if (mType.includes('TENANCY') || mType.includes('RENT')) {
+    } else if (mType.includes('TENANCY') || mType.includes('RENT') || mType.includes('DEPOSIT')) {
       type = 'deposit';
-    } else if (mType.includes('CONSUMER') || mType.includes('BUILDER')) {
+    } else if (mType.includes('BUILDER')) {
       type = 'builder';
+    } else if (mType.includes('CRIMINAL') || mType.includes('CYBER')) {
+      type = 'cyber';
+    } else if (mType.includes('FAMILY') || mType.includes('MATRIMONIAL')) {
+      type = 'family';
+    } else if (mType.includes('MOTOR') || mType.includes('ACCIDENT')) {
+      type = 'accident';
+    } else if (mType.includes('SUMMARY') || mType.includes('DEBT')) {
+      type = 'debt';
+    } else if (mType.includes('COMMERCIAL')) {
+      type = 'commercial';
+    } else if (mType.includes('CONSUMER')) {
+      type = 'consumer';
+    } else if (mType.includes('PROPERTY')) {
+      type = 'property';
+    } else {
+      type = 'civil';
     }
     this.currentGrievanceType = type;
-    this.renderIntakeResult(type);
+    this.renderIntakeResult(type, matter);
 
     this.updateTimelineProgress(matter.status);
 
+    // Render dynamic CaseGraph constructed for THIS specific matter
     if (window.casegraphVis) {
-      const updatedGraph = JSON.parse(JSON.stringify(this.defaultCaseGraph));
-      const rootNode = updatedGraph.nodes.find(n => n.nodeType === 'MATTER');
-      if (rootNode) rootNode.label = matter.referenceNumber || matter.id;
-      window.casegraphVis.render(updatedGraph);
+      const dynamicGraph = this.buildDynamicCaseGraph(matter);
+      this.currentCaseGraph = dynamicGraph;
+      window.casegraphVis.render(dynamicGraph);
+    }
+
+    // Dynamically update timeline limitation banner and countdown badge
+    const limBadge = document.getElementById('limitationBadge');
+    if (limBadge && matter.limitation && matter.limitation.countdown) {
+      limBadge.textContent = matter.limitation.countdown;
+    }
+    const limTitle = document.getElementById('timelineLimitationTitle');
+    if (limTitle && matter.governingStatutes && matter.governingStatutes[0]) {
+      limTitle.textContent = `Filing Deadline: ${matter.governingStatutes[0]}`;
+    }
+    const limDesc = document.getElementById('timelineLimitationDesc');
+    if (limDesc && matter.limitation && matter.limitation.caption) {
+      limDesc.textContent = matter.limitation.caption;
+    }
+
+    // Dynamically update next actions in Activity & Tasks
+    const nextActionsContainer = document.getElementById('nextActionsContainer');
+    if (nextActionsContainer && (matter.nextAction || (matter.checklist && matter.checklist.length > 0))) {
+      const urgentStep = (matter.nextAction && (matter.nextAction.title || matter.nextAction.step)) || (matter.checklist && matter.checklist.find(c => !c.ready)?.name) || 'Collate Supporting Documentary Evidence';
+      const urgentSub = (matter.nextAction && (matter.nextAction.description || matter.nextAction.subtext)) || 'Procure and verify essential evidentiary records';
+      const urgentBadge = (matter.nextAction && matter.nextAction.badge) || 'Urgent';
+      const badgeClass = urgentBadge.toLowerCase().includes('urgent') ? 'badge-amber' : 'badge-navy';
+      const courtForum = (matter.recommendedCourts && matter.recommendedCourts[0]) || (matter.jurisdictionCourt || 'Competent Court / Tribunal');
+
+      nextActionsContainer.innerHTML = `
+        <div class="action-card high-priority">
+          <div>
+            <div style="font-weight: 700; font-size: 13px; color: #0F172A;">${urgentStep}</div>
+            <div style="font-size: 12px; color: #64748B;">${urgentSub}</div>
+          </div>
+          <span class="badge ${badgeClass}">${urgentBadge}</span>
+        </div>
+        <div class="action-card">
+          <div>
+            <div style="font-weight: 700; font-size: 13px; color: #0F172A;">Prepare Petition / Complaint Dossier</div>
+            <div style="font-size: 12px; color: #64748B;">Compile formal legal dossier for filing before ${courtForum}</div>
+          </div>
+          <span class="badge badge-navy">Procedural</span>
+        </div>
+      `;
     }
 
     const resultCard = document.getElementById('intakeResultsCard');
@@ -925,13 +1050,14 @@ class LegalConnectApp {
     // Render clarifying questions if pending
     this.renderClarifyingQuestionsUI(matter);
 
-    // Load real AI analysis dossier
-    if (window.caseSolver && typeof window.caseSolver.loadDossier === 'function' && matter.id) {
+    // Load real AI analysis dossier for authenticated persisted matters
+    const isPreview = !matter.id || String(matter.id).startsWith('PREVIEW') || !user;
+    if (!isPreview && window.caseSolver && typeof window.caseSolver.loadDossier === 'function') {
       window.caseSolver.loadDossier(matter.id);
     }
 
-    // Load real evidence documents from vault
-    if (window.evidenceVault && typeof window.evidenceVault.loadDocuments === 'function' && matter.id) {
+    // Load real evidence documents from vault for authenticated persisted matters
+    if (!isPreview && window.evidenceVault && typeof window.evidenceVault.loadDocuments === 'function') {
       window.evidenceVault.loadDocuments(matter.id);
     }
   }
@@ -1056,8 +1182,171 @@ class LegalConnectApp {
     }
   }
 
-  renderIntakeResult(type) {
+  parseClientGrievance(narrativeText, language = 'en') {
+    const lower = (narrativeText || '').toLowerCase();
+    let matterType = 'GENERAL_CIVIL';
+    const extractedClaims = [];
+    const extractedParties = [];
+    const governingStatutes = [];
+    let plainLanguageSummary = '';
+    const recommendedCourts = [];
+    let nextAction = null;
+    let limitation = null;
+    const checklist = [];
+
+    const hasKannadaCheque = /ಚೆಕ್|ಬೌನ್ಸ್|ಅಮಾನ್ಯ|ಖಾತೆ|ಬ್ಯಾಂಕ್ ಮೆಮೊ/.test(narrativeText);
+    const hasHindiCheque = /चेक|बाउंस|अनादर|खाता|रिटर्न मेमो/.test(narrativeText);
+    const hasCheque = lower.includes('cheque') || lower.includes('dishonour') || lower.includes('bounce') || lower.includes('138');
+
+    const hasKannadaRent = /ಬಾಡಿಗೆ|ಮನೆ|ಖಾಲಿ|ಮುಂಗಡ|ಲೀಸ್|ಮನೆ ಮಾಲೀಕ/.test(narrativeText);
+    const hasHindiRent = /किराया|मकान|खाली|डिपॉजिट|मकान मालिक|किरायेदार|लीज/.test(narrativeText);
+    const hasRent = lower.includes('rent') || lower.includes('landlord') || lower.includes('tenant') || lower.includes('eviction') || lower.includes('deposit');
+
+    const hasKannadaSalary = (/ಸಂಬಳ|ವೇತನ|ಕೆಲಸ|ಬಾಕಿ|ನೌಕರ|ಉದ್ಯೋಗ|ರಿಲೀವಿಂಗ್ ಲೆಟರ್/.test(narrativeText)) || (/ಮಾಲೀಕರು/.test(narrativeText) && !hasKannadaRent);
+    const hasHindiSalary = (/वेतन|सैलरी|नौकरी|नियोक्ता|कर्मचारी|बकाया|कार्यमुक्ति/.test(narrativeText)) || (/मालिक/.test(narrativeText) && !hasHindiRent);
+    const hasSalary = (lower.includes('salary') || lower.includes('unpaid') || lower.includes('wages') || lower.includes('relieving letter') || lower.includes('employment') || lower.includes('gratuity')) && !hasRent;
+
+    const hasKannadaCyber = /ಸೈಬರ್|ವಂಚನೆ|ಮೋಸ|ಹ್ಯಾಕ್|ಯುಪಿಐ|ಟೆಲಿಗ್ರಾಂ|ವಾಟ್ಸಾಪ್|ಓಟಿಪಿ/.test(narrativeText);
+    const hasHindiCyber = /साइबर|धोखाधड़ी|फ्रॉड|ठगी|यूपीआई|टेलीग्राम|व्हाट्सएप|ओटीपी|हैक/.test(narrativeText);
+    const hasCyber = lower.includes('cyber') || lower.includes('upi') || lower.includes('scam') || lower.includes('phishing') || lower.includes('telegram') || lower.includes('whatsapp scam') || lower.includes('otp') || lower.includes('hacked') || lower.includes('online fraud') || lower.includes('fake link');
+
+    const hasKannadaFamily = /ವಿಚ್ಛೇದನ|ಗಂಡ|ಹೆಂಡತಿ|ಮದುವೆ|ವರದಕ್ಷಿಣೆ|ಗೃಹಹಿಂಸೆ|ಜೀವನಾಂಶ|ಮಗುವಿನ ಪಾಲನೆ/.test(narrativeText);
+    const hasHindiFamily = /तलाक|पति|पत्नी|विवाह|शादी|दहेज|घरेलू हिंसा|भरण-पोषण|गुजारा भत्ता|कस्टडी/.test(narrativeText);
+    const hasFamily = lower.includes('divorce') || lower.includes('husband') || lower.includes('wife') || lower.includes('marriage') || lower.includes('dowry') || lower.includes('domestic violence') || lower.includes('498a') || lower.includes('maintenance') || lower.includes('alimony') || lower.includes('child custody');
+
+    const hasKannadaAccident = /ಅಪಘಾತ|ಡಿಕ್ಕಿ|ವಾಹನ|ರಸ್ತೆ ಅಪಘಾತ|ಚಾಲಕ|ಗಾಯ|ಹಿಟ್ ಅಂಡ್ ರನ್/.test(narrativeText);
+    const hasHindiAccident = /सड़क दुर्घटना|एक्सीडेंट|टक्कर|वाहन|लापरवाही|चोट|मुआवजा|एमएसीटी/.test(narrativeText);
+    const hasAccident = lower.includes('accident') || lower.includes('hit and run') || lower.includes('mact') || lower.includes('rash driving') || lower.includes('bus hit') || lower.includes('car hit') || lower.includes('collision');
+
+    const hasKannadaProperty = /ಆಸ್ತಿ|ಭೂಮಿ|ಜಮೀನು|ಅತಿಕ್ರಮಣ|ಗಡಿ|ಗೋಡೆ|ಪಾಲು|ಖಾತಾ|ಕ್ರಯಪತ್ರ|ತಡೆಯಾಜ್ಞೆ/.test(narrativeText);
+    const hasHindiProperty = /संपत्ति|जमीन|प्लॉट|अतिक्रमण|सीमा|अवैध निर्माण|पैतृक संपत्ति|बंटवारा|बैनामा|रजिस्ट्री|खाता|इंजंक्शन/.test(narrativeText);
+    const hasProperty = lower.includes('encroach') || lower.includes('ancestral property') || lower.includes('boundary') || lower.includes('land dispute') || lower.includes('plot') || lower.includes('partition suit') || lower.includes('title deed') || lower.includes('sale deed');
+
+    const hasKannadaDebt = /ಸಾಲ|ಬಾಕಿ ಹಣ|ವಸೂಲಾತಿ|ಪ್ರಾಮಿಸರಿ ನೋಟ್/.test(narrativeText);
+    const hasHindiDebt = /ऋण|उधार|कर्ज|बकाया वसूली|प्रॉमिसरी नोट/.test(narrativeText);
+    const hasDebt = lower.includes('promissory note') || lower.includes('pro-note') || lower.includes('loan repayment') || lower.includes('unpaid loan') || lower.includes('debt recovery');
+
+    const hasKannadaConsumer = /ದೋಷಯುಕ್ತ|ಗ್ರಾಹಕ|ವಾರಂಟಿ|ಬಿಲ್ಡರ್|ಅಪಾರ್ಟ್‌ಮೆಂಟ್ ವಿಳಂಬ|ವೈದ್ಯ|ತಪ್ಪಾದ ಚಿಕಿತ್ಸೆ|ರೇರಾ/.test(narrativeText);
+    const hasHindiConsumer = /दोषपूर्ण|उपभोक्ता|वारंटी|बिल्डर|फ्लैट पजेशन|रेरा|डॉक्टर|गलत इलाज|चिकित्सा लापरवाही/.test(narrativeText);
+    const hasConsumer = lower.includes('defective') || lower.includes('refund') || lower.includes('consumer') || lower.includes('warranty') || lower.includes('builder') || lower.includes('rera') || lower.includes('delayed possession') || lower.includes('medical negligence');
+
+    const hasCommercial = lower.includes('commercial contract') || lower.includes('vendor agreement') || lower.includes('breach of contract') || lower.includes('supply agreement');
+
+    if (hasKannadaCheque || hasHindiCheque || hasCheque) {
+      matterType = 'CHEQUE_DISHONOUR_NI138';
+      extractedClaims.push('Dishonour of Cheque for Insufficiency of Funds');
+      extractedClaims.push('Statutory Recovery of Liquidated Liability with Interest');
+      governingStatutes.push('Negotiable Instruments Act, 1881 (Section 138/142)', 'Bharatiya Sakshya Adhiniyam, 2023 (Section 63)');
+      recommendedCourts.push('Court of Judicial Magistrate First Class / Metropolitan Magistrate, Bengaluru');
+      plainLanguageSummary = 'Dishonour of cheque drawn on bank account due to insufficiency of funds.';
+      extractedParties.push({ role: 'Complainant / Payee', name: 'Primary Seeker' }, { role: 'Respondent / Drawer', name: 'Drawer of Cheque' });
+      nextAction = { step: 'Upload your bank return memo and cheque leaf copy', subtext: 'The official drawee bank return memo with unpaid reason code is required before issuing a statutory notice.', actionType: 'vault' };
+      limitation = { countdown: '21 days remaining', caption: 'Statutory demand notice dispatch deadline: 30 days from receiving return memo under Section 138(b) NI Act.', daysRemaining: 21 };
+      checklist.push({ name: 'Original Cheque Leaf', ready: true }, { name: 'Bank Return Memo', ready: true }, { name: 'Speed Post Dispatch Receipt', ready: true }, { name: 'India Post Delivery Tracking Proof', ready: false });
+    } else if (hasKannadaCyber || hasHindiCyber || hasCyber) {
+      matterType = 'CRIMINAL_DEFENSE';
+      extractedClaims.push('Cyber Financial Fraud / Unauthorized Electronic Fund Transfer');
+      extractedClaims.push('Cheating & Criminal Deception via Electronic Communication (BNS Sec 318 / IPC 420)');
+      governingStatutes.push('Information Technology Act, 2000 (Section 66C/66D)', 'Bharatiya Nyaya Sanhita, 2023 (Section 318)');
+      recommendedCourts.push('Cyber Crime Police Station / Court of Additional Chief Metropolitan Magistrate, Bengaluru');
+      plainLanguageSummary = 'Cyber fraud and financial deception through unauthorized electronic communications or phishing links.';
+      extractedParties.push({ role: 'Complainant / Victim', name: 'Primary Seeker' }, { role: 'Opposite Party / Accused', name: 'Electronic Beneficiary / Unidentified Perpetrator' });
+      nextAction = { step: 'Preserve transaction IDs (UTR) and lodge report on cybercrime.gov.in (Helpline 1930)', subtext: 'Immediate reporting within the 24-hour "Golden Hour" maximizes bank lien freezing chances.', actionType: 'vault' };
+      limitation = { countdown: 'Immediate (Golden Hour 24-48 hrs)', caption: 'Urgent reporting required to freeze beneficiary bank account; 3 years limitation for civil recovery.', daysRemaining: 1 };
+      checklist.push({ name: 'Bank Statement Showing Fraudulent Debit & UTR', ready: true }, { name: 'Screenshots of Messages / Fake Link / Telegram Chat', ready: true }, { name: 'National Cyber Crime Reporting Portal Acknowledgement (1930)', ready: true }, { name: 'Section 63 BSA Electronic Certificate', ready: false });
+    } else if (hasKannadaFamily || hasHindiFamily || hasFamily) {
+      matterType = 'FAMILY_MATRIMONIAL';
+      extractedClaims.push('Matrimonial Relief / Dissolution of Marriage / Judicial Separation');
+      extractedClaims.push('Interim Maintenance & Protection under Domestic Violence Enactments');
+      governingStatutes.push('Hindu Marriage Act, 1955 (Section 13) / Special Marriage Act, 1954', 'Protection of Women from Domestic Violence Act, 2005');
+      recommendedCourts.push('Principal Family Court, Bengaluru');
+      plainLanguageSummary = 'Matrimonial grievance regarding marital separation, domestic welfare, maintenance, or child custody.';
+      extractedParties.push({ role: 'Petitioner / Applicant', name: 'Primary Seeker' }, { role: 'Respondent / Spouse', name: 'Opposing Spouse / In-laws' });
+      nextAction = { step: 'Collate marriage registration proof and financial income statements', subtext: 'Documenting asset statements and incident chronology prepares your matter for family court counseling or petition.', actionType: 'details' };
+      limitation = { countdown: 'Continuing Cause of Action', caption: 'Statutory claims for maintenance and domestic protection remain continuing causes of action.', daysRemaining: null };
+      checklist.push({ name: 'Marriage Registration Certificate / Wedding Proof', ready: true }, { name: 'Income Statements & Salary Slips / ITR', ready: true }, { name: 'Written Incident Chronology & Communication Records', ready: true }, { name: 'Police / Medical / Counseling Records', ready: false });
+    } else if (hasKannadaAccident || hasHindiAccident || hasAccident) {
+      matterType = 'MOTOR_ACCIDENT_CLAIMS';
+      extractedClaims.push('Statutory Compensation for Bodily Injury / Vehicular Loss under Motor Vehicles Act');
+      extractedClaims.push('Third-Party Insurance Statutory Indemnification');
+      governingStatutes.push('Motor Vehicles Act, 1988 (Section 166)', 'Motor Vehicles (Amendment) Act, 2019');
+      recommendedCourts.push('Motor Accident Claims Tribunal (MACT), Court of Small Causes, Bengaluru');
+      plainLanguageSummary = 'Motor vehicular accident resulting in bodily injury or property damage with compensation claim.';
+      extractedParties.push({ role: 'Injured Claimant / Victim', name: 'Primary Seeker' }, { role: 'Respondent / Driver & Insurer', name: 'Driver / Vehicle Owner & Insurance Co.' });
+      nextAction = { step: 'Procure Police FIR copy, Detailed Accident Report (DAR), and medical discharge summaries', subtext: 'The DAR prepared by investigating police officers is mandatory for MACT claim registration.', actionType: 'vault' };
+      limitation = { countdown: 'Within 6 months limitation', caption: 'Claim petition must be filed within 6 months from accident date under Section 166(3) Motor Vehicles Act, 2019.', daysRemaining: 180 };
+      checklist.push({ name: 'Police FIR, Panchanama & Detailed Accident Report (DAR)', ready: true }, { name: 'Hospital Discharge Summary & Medical Expense Bills', ready: true }, { name: 'Driving Licence, Vehicle RC & Third-Party Insurance Policy', ready: true }, { name: 'Disability Certificate / Income Proof of Claimant', ready: false });
+    } else if (hasKannadaRent || hasHindiRent || hasRent) {
+      matterType = 'TENANCY_DISPUTE';
+      extractedClaims.push('Recovery of Tenancy Security Deposit / Eviction Defense');
+      governingStatutes.push('Karnataka Rent Act, 1999', 'Transfer of Property Act, 1882');
+      recommendedCourts.push('Court of Small Causes, Bengaluru');
+      plainLanguageSummary = 'Dispute between landlord and tenant regarding rental premises, deposit refund, or tenancy covenants.';
+      extractedParties.push({ role: 'Tenant / Complainant', name: 'Primary Seeker' }, { role: 'Landlord / Property Owner', name: 'Property Owner / Lessor' });
+      nextAction = { step: 'Upload your rental agreement and deposit bank transfer receipt', subtext: 'Verifying the terms of refund upon vacating and the initial deposit transaction is required for recovery.', actionType: 'vault' };
+      limitation = { countdown: 'Within limitation (3 years)', caption: 'Statutory claim limitation: 3 years from notice of refund default under Article 22 of the Limitation Act, 1963.', daysRemaining: 1095 };
+      checklist.push({ name: 'Registered Lease / Rental Agreement', ready: true }, { name: 'Security Deposit Bank Transfer Receipt', ready: true }, { name: 'Vacating Notice / Key Handover Confirmation', ready: true }, { name: 'Written Refund Demand Notice', ready: false });
+    } else if (hasKannadaSalary || hasHindiSalary || hasSalary) {
+      matterType = 'EMPLOYMENT_DISPUTE';
+      extractedClaims.push('Unpaid Salary Arrears & Withholding of Relieving Documentation');
+      governingStatutes.push('Payment of Wages Act, 1936', 'Industrial Disputes Act, 1947');
+      recommendedCourts.push('Labour Court / Authority under Payment of Wages Act, Bengaluru', 'City Civil Court, Bengaluru');
+      plainLanguageSummary = 'Dispute concerning non-payment of earned wages/salary and retention of service credentials by employer.';
+      extractedParties.push({ role: 'Employee / Claimant', name: 'Primary Seeker' }, { role: 'Employer / Management', name: 'Company / Employer Entity' });
+      nextAction = { step: 'Add the date your employer failed to pay your salary', subtext: 'Establishing the precise timeline of non-payment helps calculate statutory interest and jurisdiction.', actionType: 'details' };
+      limitation = { countdown: 'Within limitation (3 years)', caption: 'Statutory claim filing window: 3 years from the date wages fell due under the Limitation Act, 1963.', daysRemaining: 1095 };
+      checklist.push({ name: 'Employment Contract / Appointment Letter', ready: true }, { name: 'Bank Account Statement', ready: true }, { name: 'Salary Slips / Computation Sheet', ready: true }, { name: 'Written Demand / Email to HR', ready: false });
+    } else if (hasKannadaProperty || hasHindiProperty || hasProperty) {
+      matterType = 'GENERAL_CIVIL';
+      extractedClaims.push('Suit for Permanent Injunction against Boundary Encroachment & Trespass');
+      governingStatutes.push('Specific Relief Act, 1963 (Section 34 & 38)', 'Transfer of Property Act, 1882');
+      recommendedCourts.push('City Civil Court / Senior Civil Judge Court, Bengaluru');
+      plainLanguageSummary = 'Immovable property dispute concerning boundary encroachment, title declaration, or partition of rights.';
+      extractedParties.push({ role: 'Plaintiff / Property Owner', name: 'Primary Seeker' }, { role: 'Defendant / Neighboring Occupant', name: 'Encroaching Party / Neighbor' });
+      nextAction = { step: 'Collate registered sale deeds, Encumbrance Certificate (EC), and revenue survey sketch', subtext: 'Demonstrating lawful title and physical possession is required to obtain interim injunction against encroachment.', actionType: 'vault' };
+      limitation = { countdown: 'Within limitation (3 to 12 years)', caption: '3 years for injunction / damages; 12 years for recovery of possession based on title under Limitation Act, 1963.', daysRemaining: 1095 };
+      checklist.push({ name: 'Registered Sale Deed / Title Deed / Partition Deed', ready: true }, { name: 'Encumbrance Certificate (EC) & Property Tax Paid Receipts', ready: true }, { name: 'Revenue Survey Sketch / Khata Certificate & Extract', ready: true }, { name: 'Written Objection Notice / Police Complaint for Trespass', ready: false });
+    } else if (hasKannadaDebt || hasHindiDebt || hasDebt) {
+      matterType = 'SUMMARY_CONTRACT_DEBT';
+      extractedClaims.push('Summary Suit for Recovery of Liquidated Debt under Order XXXVII CPC');
+      governingStatutes.push('Code of Civil Procedure, 1908 (Order XXXVII)', 'Limitation Act, 1963');
+      recommendedCourts.push('City Civil Court / Dedicated Commercial Court, Bengaluru');
+      plainLanguageSummary = 'Recovery of liquidated debt or unpaid borrowed funds under summary civil procedure.';
+      extractedParties.push({ role: 'Plaintiff / Creditor', name: 'Primary Seeker' }, { role: 'Defendant / Debtor', name: 'Defaulting Debtor' });
+      nextAction = { step: 'Compile promissory note, bank transfer proof, and formal legal demand notice', subtext: 'Order XXXVII CPC requires documentary proof of liquidated debt without disputable oral terms.', actionType: 'vault' };
+      limitation = { countdown: 'Within limitation (3 years)', caption: '3 years from the date debt fell due or written acknowledgment under Article 19/21 Limitation Act, 1963.', daysRemaining: 1095 };
+      checklist.push({ name: 'Promissory Note / Loan Agreement / Debt Acknowledgment', ready: true }, { name: 'Bank Statement Proving Disbursement of Funds', ready: true }, { name: 'Formal Written Demand Notice for Repayment', ready: true }, { name: 'Balance Confirmation / Statement of Accounts', ready: false });
+    } else if (hasKannadaConsumer || hasHindiConsumer || hasConsumer) {
+      matterType = 'CONSUMER_COMPLAINT';
+      extractedClaims.push('Deficiency in Service & Unfair Trade Practice');
+      governingStatutes.push('Consumer Protection Act, 2019 (Section 35)');
+      recommendedCourts.push('District Consumer Disputes Redressal Commission, Bengaluru Urban');
+      plainLanguageSummary = 'Consumer grievance alleging deficiency of goods or services, delayed possession, or medical negligence.';
+      extractedParties.push({ role: 'Complainant / Consumer', name: 'Primary Seeker' }, { role: 'Opposite Party / Provider', name: 'Service Provider / Builder / Merchant' });
+      nextAction = { step: 'Review your builder-buyer agreement and delayed possession notice', subtext: 'Check the contractual possession date and force majeure clauses before filing a complaint before RERA.', actionType: 'details' };
+      limitation = { countdown: 'Within limitation (2 years)', caption: 'Filing window: 2 years from the date cause of action arose under Section 69 Consumer Protection Act, 2019.', daysRemaining: 730 };
+      checklist.push({ name: 'Tax Invoice / Retail Bill / Builder-Buyer Agreement', ready: true }, { name: 'Payment Receipts / Stage Invoices', ready: true }, { name: 'Unit Allotment Letter / Service Records', ready: true }, { name: 'Delay Compensation Demand Notice', ready: false });
+    } else {
+      // Generalized Dynamic Grievance Fallback
+      matterType = 'GENERAL_CIVIL';
+      const cleanSentences = (narrativeText || '').split(/[.!?\n\r]+/).map(s => s.trim()).filter(s => s.length > 5);
+      const firstSentence = cleanSentences[0] || 'Civil grievance requiring legal assessment';
+      extractedClaims.push(`Grievance regarding: ${firstSentence.slice(0, 100)}`);
+      extractedClaims.push('Remedy for Breach of Legal Duty & Claim for Adjudication');
+      governingStatutes.push('Code of Civil Procedure, 1908', 'Specific Relief Act, 1963', 'Limitation Act, 1963');
+      recommendedCourts.push('City Civil Court / Competent Civil Jurisdiction, Bengaluru');
+      plainLanguageSummary = `Civil legal grievance based on citizen narrative: "${firstSentence.slice(0, 120)}".`;
+      extractedParties.push({ role: 'Complainant / Litigant', name: 'Primary Seeker' }, { role: 'Respondent / Opposite Party', name: 'Opposing Party / Named Entity' });
+      nextAction = { step: 'Consolidate transaction records, communications, and written timeline for advocate appraisal', subtext: 'A qualified advocate will review the factual basis to identify specific cause of action and relief.', actionType: 'details' };
+      limitation = { countdown: 'Within limitation (3 years)', caption: 'General civil suits and breach of contract are subject to a 3-year limitation period from cause of action.', daysRemaining: 1095 };
+      checklist.push({ name: 'Primary Agreement / Written Correspondence', ready: true }, { name: 'Proof of Financial Consideration or Incident Proof', ready: true }, { name: 'Written Communication / Demand Letter to Opposite Party', ready: true }, { name: 'Identity Proof of Complainant', ready: false });
+    }
+
+    return { matterType, extractedClaims, extractedParties, governingStatutes, plainLanguageSummary, recommendedCourts, nextAction, limitation, checklist };
+  }
+  renderIntakeResult(type, matterData = null) {
     const lang = (window.I18n && window.I18n.currentLanguage) || 'en';
+    const targetMatter = matterData || this.currentMatter;
 
     const models = {
       cheque: {
@@ -1069,18 +1358,18 @@ class LegalConnectApp {
           hi: 'अनादरित (बाउंस) हुआ चेक।'
         },
         nextStep: {
-          en: 'Upload your cheque return memo',
-          kn: 'ನಿಮ್ಮ ಚೆಕ್ ರಿಟರ್ನ್ ಮೆಮೊವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
-          hi: 'अपना चेक रिटर्न मेमो अपलोड करें'
+          en: 'Upload your cheque return memo and cheque leaf copy',
+          kn: 'ನಿಮ್ಮ ಚೆಕ್ ರಿಟರ್ನ್ ಮೆಮೊ ಮತ್ತು ಚೆಕ್ ಪ್ರತಿಯನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
+          hi: 'अपना चेक रिटर्न मेमो और चेक की प्रति अपलोड करें'
         },
         nextSubtext: {
-          en: 'Having the bank\'s return memo with the official unpaid reason code is essential before issuing a statutory notice or complaint.',
-          kn: 'ಕಾನೂನು ನೋಟಿಸ್ ಅಥವಾ ದೂರು ದಾಖಲಿಸುವ ಮೊದಲು ಬ್ಯಾಂಕ್‌ನ ಅಧಿಕೃತ ಕಾರಣದ ಕೋಡ್ ಹೊಂದಿರುವ ರಿಟರ್ನ್ ಮೆಮೊ ಅತ್ಯಗತ್ಯ.',
-          hi: 'कानूनी नोटिस या शिकायत दर्ज करने से पहले बैंक के आधिकारिक कारण कोड वाला रिटर्न मेमो होना आवश्यक है।'
+          en: 'Having the drawee bank return memo with official reason code is essential before issuing statutory notice.',
+          kn: 'ಕಾನೂನು ನೋಟಿಸ್ ನೀಡುವ ಮೊದಲು ಅಧಿಕೃತ ಕಾರಣದ ಕೋಡ್ ಹೊಂದಿರುವ ರಿಟರ್ನ್ ಮೆಮೊ ಅತ್ಯಗತ್ಯ.',
+          hi: 'कानूनी नोटिस जारी करने से पहले आधिकारिक कारण कोड वाला रिटर्न मेमो आवश्यक है।'
         },
         nextActionType: 'vault',
         countdown: '21 days remaining',
-        caption: 'Statutory complaint filing deadline: 30 days from expiration of 15-day notice period under Section 142(1)(b) Negotiable Instruments Act.',
+        caption: 'Statutory complaint filing deadline: 30 days from expiration of 15-day notice period under Section 142(1)(b) NI Act.',
         docs: [
           { name: 'Original Cheque Leaf', ready: true },
           { name: 'Bank Return Memo', ready: true },
@@ -1097,14 +1386,14 @@ class LegalConnectApp {
           hi: 'नियोक्ता द्वारा बकाया या न दिया गया वेतन।'
         },
         nextStep: {
-          en: 'Add the date your employer failed to pay your salary',
-          kn: 'ನಿಮ್ಮ ಉದ್ಯೋಗದಾತರು ಸಂಬಳ ನೀಡಲು ವಿಫಲವಾದ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ',
-          hi: 'वह तारीख जोड़ें जब आपका नियोक्ता वेतन देने में विफल रहा'
+          en: 'Add your employment contract and salary credit statements',
+          kn: 'ನಿಮ್ಮ ಉದ್ಯೋಗ ಒಪ್ಪಂದ ಮತ್ತು ವೇತನ ರಶೀದಿಗಳನ್ನು ಸೇರಿಸಿ',
+          hi: 'अपना रोजगार अनुबंध और वेतन विवरण जोड़ें'
         },
         nextSubtext: {
           en: 'Establishing the precise timeline of non-payment helps calculate statutory interest and jurisdiction.',
           kn: 'ವೇತನ ಪಾವತಿಸದ ನಿರ್ದಿಷ್ಟ ದಿನಾಂಕವನ್ನು ಗುರುತಿಸುವುದು ಶಾಸನಬದ್ಧ ಬಡ್ಡಿ ಮತ್ತು ನ್ಯಾಯವ್ಯಾಪ್ತಿಯನ್ನು ನಿರ್ಧರಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ.',
-          hi: 'वेतन न मिलने की सटीक समय-सीमा स्थापित करने से कानूनी ब्याज और अधिकार क्षेत्र तय करने में मदद मिलती है।'
+          hi: 'वेतन न मिलने की समय-सीमा स्थापित करने से कानूनी ब्याज और अधिकार क्षेत्र तय करने में मदद मिलती है।'
         },
         nextActionType: 'details',
         countdown: 'Within limitation (3 years)',
@@ -1144,6 +1433,174 @@ class LegalConnectApp {
           { name: 'Written Refund Demand Notice', ready: false }
         ]
       },
+      cyber: {
+        summary: 'Cyber Financial Fraud / Unauthorized Electronic Transfer',
+        forum: 'Cyber Crime Police Station / ACJM Court, Bengaluru',
+        plainHighlight: {
+          en: 'an online financial fraud or scam.',
+          kn: 'ಆನ್‌ಲೈನ್ ಹಣಕಾಸು ವಂಚನೆ ಅಥವಾ ಸೈಬರ್ ಮೋಸ.',
+          hi: 'ऑनलाइन वित्तीय धोखाधड़ी या साइबर फ्रॉड।'
+        },
+        nextStep: {
+          en: 'Preserve transaction IDs (UTR) and report on cybercrime.gov.in (Helpline 1930)',
+          kn: 'ಯುಪಿಐ ವಹಿವಾಟು ಐಡಿ ಉಳಿಸಿ ಮತ್ತು cybercrime.gov.in (ಸಹಾಯವಾಣಿ 1930) ನಲ್ಲಿ ದೂರು ದಾಖಲಿಸಿ',
+          hi: 'लेन-देन आईडी (UTR) सुरक्षित रखें और cybercrime.gov.in (हेल्पलाइन 1930) पर रिपोर्ट करें'
+        },
+        nextSubtext: {
+          en: 'Immediate reporting within the 24-hour "Golden Hour" maximizes bank lien freezing chances.',
+          kn: '24 ಗಂಟೆಗಳ ಒಳಗಿನ ತಕ್ಷಣದ ವರದಿ ಬ್ಯಾಂಕ್ ಖಾತೆ ಫ್ರೀಜ್ ಮಾಡುವ ಸಾಧ್ಯತೆಯನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.',
+          hi: '24 घंटे के "गोल्डन ऑवर" के भीतर तत्काल रिपोर्टिंग बैंक खाते को फ्रीज करने की संभावना को बढ़ाती है।'
+        },
+        nextActionType: 'vault',
+        countdown: 'Immediate (Golden Hour 24-48 hrs)',
+        caption: 'Urgent reporting required to freeze beneficiary bank account; 3 years limitation for civil recovery.',
+        docs: [
+          { name: 'Bank Statement Showing Fraudulent Debit & UTR', ready: true },
+          { name: 'Screenshots of Phishing Link, WhatsApp/Telegram Chat', ready: true },
+          { name: 'National Cyber Crime Reporting Portal Acknowledgement (1930)', ready: true },
+          { name: 'Section 63 BSA Electronic Certificate', ready: false }
+        ]
+      },
+      family: {
+        summary: 'Matrimonial Relief & Statutory Maintenance Rights',
+        forum: 'Principal Family Court, Bengaluru',
+        plainHighlight: {
+          en: 'a matrimonial, maintenance, or custody dispute.',
+          kn: 'ವಿವಾಹ, ಜೀವನಾಂಶ ಅಥವಾ ಮಗುವಿನ ಪಾಲನೆ ಕುರಿತಾದ ಕೌಟುಂಬಿಕ ವಿವಾದ.',
+          hi: 'वैवाहिक, गुजारा भत्ता या कस्टडी से संबंधित पारिवारिक विवाद।'
+        },
+        nextStep: {
+          en: 'Collate marriage registration proof and financial income statements',
+          kn: 'ಮದುವೆ ನೋಂದಣಿ ದಾಖಲೆ ಮತ್ತು ಆದಾಯದ ವಿವರಗಳನ್ನು ಒಟ್ಟುಗೂಡಿಸಿ',
+          hi: 'विवाह पंजीकरण प्रमाण और वित्तीय आय विवरण एकत्र करें'
+        },
+        nextSubtext: {
+          en: 'Documenting asset statements and incident chronology prepares your matter for family court counseling or petition.',
+          kn: 'ಆಸ್ತಿ ಮತ್ತು ಘಟನೆಗಳ ವಿವರವಾದ ಕಾಲಾನುಕ್ರಮವನ್ನು ಸಿದ್ಧಪಡಿಸುವುದು ಕೌಟುಂಬಿಕ ನ್ಯಾಯಾಲಯದ ಪ್ರಕ್ರಿಯೆಗೆ ನೆರವಾಗುತ್ತದೆ.',
+          hi: 'संपत्ति विवरण और घटनाक्रम दर्ज करने से पारिवारिक अदालत की कार्यवाही की तैयारी में मदद मिलती है।'
+        },
+        nextActionType: 'details',
+        countdown: 'Continuing Cause of Action',
+        caption: 'Statutory claims for maintenance and domestic protection remain continuing causes of action.',
+        docs: [
+          { name: 'Marriage Registration Certificate / Wedding Proof', ready: true },
+          { name: 'Income Statements & Salary Slips / ITR', ready: true },
+          { name: 'Written Incident Chronology & Communication Records', ready: true },
+          { name: 'Police / Medical / Counseling Records', ready: false }
+        ]
+      },
+      accident: {
+        summary: 'Motor Accident Compensation & Insurance Claim',
+        forum: 'Motor Accident Claims Tribunal (MACT), Bengaluru',
+        plainHighlight: {
+          en: 'a motor vehicular accident and compensation claim.',
+          kn: 'ರಸ್ತೆ ಅಪಘಾತ ಮತ್ತು ವಾಹನ ಪರಿಹಾರ ಕ್ಲೈಮ್.',
+          hi: 'सड़क वाहन दुर्घटना और मुआवजा दावा।'
+        },
+        nextStep: {
+          en: 'Procure Police FIR copy, Detailed Accident Report (DAR), and medical discharge summaries',
+          kn: 'ಪೊಲೀಸ್ ಎಫ್‌ಐಆರ್ ಪ್ರತಿ, ಅಪಘಾತ ವರದಿ (DAR) ಮತ್ತು ವೈದ್ಯಕೀಯ ಬಿಲ್‌ಗಳನ್ನು ಸಂಗ್ರಹಿಸಿ',
+          hi: 'पुलिस एफआईआर प्रति, विस्तृत दुर्घटना रिपोर्ट (DAR) और मेडिकल डिस्चार्ज सारांश प्राप्त करें'
+        },
+        nextSubtext: {
+          en: 'The DAR prepared by investigating police officers is mandatory for MACT claim registration.',
+          kn: 'ತನಿಖಾಧಿಕಾರಿಗಳು ಸಿದ್ಧಪಡಿಸಿದ DAR ವರದಿ MACT ಕ್ಲೈಮ್ ನೋಂದಣಿಗೆ ಕಡ್ಡಾಯವಾಗಿದೆ.',
+          hi: 'जांच पुलिस अधिकारियों द्वारा तैयार की गई DAR रिपोर्ट एमएसीटी दावे के लिए अनिवार्य है।'
+        },
+        nextActionType: 'vault',
+        countdown: 'Within 6 months limitation',
+        caption: 'Claim petition must be filed within 6 months from accident date under Section 166(3) Motor Vehicles Act, 2019.',
+        docs: [
+          { name: 'Police FIR, Panchanama & Detailed Accident Report (DAR)', ready: true },
+          { name: 'Hospital Discharge Summary & Medical Expense Bills', ready: true },
+          { name: 'Driving Licence, Vehicle RC & Third-Party Insurance Policy', ready: true },
+          { name: 'Disability Certificate / Income Proof of Claimant', ready: false }
+        ]
+      },
+      property: {
+        summary: 'Suit for Permanent Injunction against Encroachment & Title Dispute',
+        forum: 'City Civil Court / Senior Civil Judge Court, Bengaluru',
+        plainHighlight: {
+          en: 'a property boundary encroachment or title dispute.',
+          kn: 'ಸ್ಥಿರಾಸ್ತಿ ಗಡಿ ಅತಿಕ್ರಮಣ ಅಥವಾ ಹಕ್ಕುಸ್ವಾಮ್ಯ ವಿವಾದ.',
+          hi: 'अचल संपत्ति सीमा अतिक्रमण या स्वामित्व विवाद।'
+        },
+        nextStep: {
+          en: 'Collate registered sale deeds, Encumbrance Certificate (EC), and revenue survey sketch',
+          kn: 'ನೋಂದಾಯಿತ ಕ್ರಯಪತ್ರ, ಇಸಿ ಮತ್ತು ಕಂದಾಯ ಸರ್ವೆ ನಕ್ಷೆಯನ್ನು ಒಟ್ಟುಗೂಡಿಸಿ',
+          hi: 'पंजीकृत बैनामा (सेल डीड), भार-मुक्त प्रमाण पत्र (EC) और राजस्व नक्शा एकत्र करें'
+        },
+        nextSubtext: {
+          en: 'Demonstrating lawful title and physical possession is required to obtain interim injunction against encroachment.',
+          kn: 'ಅತಿಕ್ರಮಣದ ವಿರುದ್ಧ ಮಧ್ಯಂತರ ತಡೆಯಾಜ್ಞೆ ಪಡೆಯಲು ಕಾನೂನುಬದ್ಧ ಹಕ್ಕು ಮತ್ತು ಸ್ವಾಧೀನವನ್ನು ಸಾಬೀತುಪಡಿಸುವುದು ಅಗತ್ಯ.',
+          hi: 'अतिक्रमण के खिलाफ अंतरिम रोक (इंजंक्शन) पाने के लिए वैध स्वामित्व और कब्जा साबित करना आवश्यक है।'
+        },
+        nextActionType: 'vault',
+        countdown: 'Within limitation (3 to 12 years)',
+        caption: '3 years for injunction / damages; 12 years for recovery of possession based on title under Limitation Act, 1963.',
+        docs: [
+          { name: 'Registered Sale Deed / Title Deed / Partition Deed', ready: true },
+          { name: 'Encumbrance Certificate (EC) & Property Tax Paid Receipts', ready: true },
+          { name: 'Revenue Survey Sketch / Khata Certificate & Extract', ready: true },
+          { name: 'Written Objection Notice / Police Complaint for Trespass', ready: false }
+        ]
+      },
+      debt: {
+        summary: 'Summary Suit for Recovery of Liquidated Debt (Order XXXVII CPC)',
+        forum: 'City Civil Court / Dedicated Commercial Court, Bengaluru',
+        plainHighlight: {
+          en: 'unpaid debt or loan recovery.',
+          kn: 'ಮರುಪಾವತಿಸದ ಸಾಲ ಅಥವಾ ಬಾಕಿ ಹಣದ ವಸೂಲಾತಿ.',
+          hi: 'बकाया ऋण या उधार राशि की वसूली।'
+        },
+        nextStep: {
+          en: 'Compile promissory note, bank transfer proof, and formal legal demand notice',
+          kn: 'ಪ್ರಾಮಿಸರಿ ನೋಟ್, ಬ್ಯಾಂಕ್ ವರ್ಗಾವಣೆ ಪುರಾವೆ ಮತ್ತು ಕಾನೂನು ನೋಟಿಸ್ ಸಂಗ್ರಹಿಸಿ',
+          hi: 'प्रॉमिसरी नोट, बैंक ट्रांसफर प्रमाण और कानूनी डिमांड नोटिस संकलित करें'
+        },
+        nextSubtext: {
+          en: 'Order XXXVII CPC requires documentary proof of liquidated debt without disputable oral terms.',
+          kn: 'Order XXXVII CPC ಅಡಿಯಲ್ಲಿ ಲಿಖಿತ ಒಪ್ಪಂದದ ಸಾಲದ ಪುರಾವೆ ಅಗತ್ಯವಿದೆ.',
+          hi: 'ऑर्डर 37 सीपीसी के तहत स्पष्ट लिखित ऋण का दस्तावेजी प्रमाण आवश्यक है।'
+        },
+        nextActionType: 'vault',
+        countdown: 'Within limitation (3 years)',
+        caption: '3 years from the date debt fell due or written acknowledgment under Article 19/21 Limitation Act, 1963.',
+        docs: [
+          { name: 'Promissory Note / Loan Agreement / Debt Acknowledgment', ready: true },
+          { name: 'Bank Statement Proving Disbursement of Funds', ready: true },
+          { name: 'Formal Written Demand Notice for Repayment', ready: true },
+          { name: 'Balance Confirmation / Statement of Accounts', ready: false }
+        ]
+      },
+      commercial: {
+        summary: 'Breach of Commercial Agreement & Commercial Dispute',
+        forum: 'Dedicated Commercial Court, Bengaluru',
+        plainHighlight: {
+          en: 'a breach of commercial contract or vendor dispute.',
+          kn: 'ವಾಣಿಜ್ಯ ಒಪ್ಪಂದದ ಉಲ್ಲಂಘನೆ ಅಥವಾ ವ್ಯಾಪಾರ ವ್ಯಾಜ್ಯ.',
+          hi: 'व्यावसायिक अनुबंध का उल्लंघन या व्यापारिक विवाद।'
+        },
+        nextStep: {
+          en: 'Review contract terms, default notice, and mandatory pre-institution mediation requirements',
+          kn: 'ಒಪ್ಪಂದದ ನಿಯಮಗಳು, ಡೀಫಾಲ್ಟ್ ನೋಟಿಸ್ ಮತ್ತು ಕಡ್ಡಾಯ ಮಧ್ಯಸ್ಥಿಕೆ ಅವಶ್ಯಕತೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ',
+          hi: 'अनुबंध की शर्तें, डिफॉल्ट नोटिस और अनिवार्य पूर्व-संस्था मध्यस्थता की समीक्षा करें'
+        },
+        nextSubtext: {
+          en: 'Section 12A of Commercial Courts Act 2015 mandates pre-institution mediation before filing suit.',
+          kn: 'ದಾವೆ ಹೂಡುವ ಮೊದಲು ಸೆಕ್ಷನ್ 12A ಅಡಿಯಲ್ಲಿ ಪೂರ್ವ-ಸಂಸ್ಥೆ ಮಧ್ಯಸ್ಥಿಕೆ ಕಡ್ಡಾಯವಾಗಿದೆ.',
+          hi: 'मुकदमा दायर करने से पहले धारा 12ए के तहत पूर्व-संस्था मध्यस्थता अनिवार्य है।'
+        },
+        nextActionType: 'details',
+        countdown: 'Within limitation (3 years)',
+        caption: '3 years from breach under Limitation Act, 1963; Section 12A pre-institution mediation required.',
+        docs: [
+          { name: 'Executed Commercial Agreement / Purchase Order / SLA', ready: true },
+          { name: 'Invoices, Delivery Challans & Acceptance Records', ready: true },
+          { name: 'Notice of Default / Termination & Reply Correspondence', ready: true },
+          { name: 'Statement of Commercial Accounts & Loss Calculation', ready: false }
+        ]
+      },
       builder: {
         summary: 'Real Estate Consumer Grievance & Delayed Possession Claim',
         forum: 'Karnataka Real Estate Regulatory Authority (K-RERA), Bengaluru',
@@ -1171,59 +1628,129 @@ class LegalConnectApp {
           { name: 'Unit Allotment Letter', ready: true },
           { name: 'Delay Compensation Demand Notice', ready: false }
         ]
+      },
+      consumer: {
+        summary: 'Consumer Grievance & Deficiency of Goods/Services',
+        forum: 'District Consumer Disputes Redressal Commission, Bengaluru Urban',
+        plainHighlight: {
+          en: 'a consumer service deficiency or defective product.',
+          kn: 'ಗ್ರಾಹಕ ಸೇವಾ ಲೋಪ ಅಥವಾ ದೋಷಯುಕ್ತ ವಸ್ತು.',
+          hi: 'उपभोक्ता सेवा में कमी या दोषपूर्ण वस्तु।'
+        },
+        nextStep: {
+          en: 'Compile tax invoice, payment receipts, and written complaint sent to seller',
+          kn: 'ಖರೀದಿ ಬಿಲ್, ಪಾವತಿ ರಶೀದಿ ಮತ್ತು ಮಾರಾಟಗಾರರಿಗೆ ಕಳುಹಿಸಿದ ಲಿಖಿತ ದೂರನ್ನು ಸಂಗ್ರಹಿಸಿ',
+          hi: 'टैक्स इनवॉइस, भुगतान रसीदें और विक्रेता को भेजी गई लिखित शिकायत संकलित करें'
+        },
+        nextSubtext: {
+          en: 'Consumer Commissions require documentary proof that the merchant was given notice of defect/deficiency.',
+          kn: 'ಮಾರಾಟಗಾರರಿಗೆ ದೋಷದ ಬಗ್ಗೆ ನೋಟಿಸ್ ನೀಡಲಾಗಿದೆ ಎಂಬುದಕ್ಕೆ ದಾಖಲೆ ಪುರಾವೆ ಅಗತ್ಯವಿದೆ.',
+          hi: 'उपभोक्ता आयोग को इस बात का दस्तावेजी सबूत चाहिए कि विक्रेता को कमी की सूचना दी गई थी।'
+        },
+        nextActionType: 'details',
+        countdown: 'Within limitation (2 years)',
+        caption: 'Filing window: 2 years from the date cause of action arose under Section 69 Consumer Protection Act, 2019.',
+        docs: [
+          { name: 'Tax Invoice / Retail Bill / Payment Receipt', ready: true },
+          { name: 'Payment Receipts & Bank Account Statements', ready: true },
+          { name: 'Written Complaint / Email Records to Merchant', ready: true },
+          { name: 'Merchant Rejection / Expert Report / Delay Notice', ready: false }
+        ]
+      },
+      civil: {
+        summary: 'Civil Legal Grievance & Contractual Rights Remedy',
+        forum: 'City Civil Court / Competent Civil Jurisdiction, Bengaluru',
+        plainHighlight: {
+          en: 'your civil legal grievance.',
+          kn: 'ನಿಮ್ಮ ನಾಗರಿಕ ಕಾನೂನು ವ್ಯಾಜ್ಯ.',
+          hi: 'आपकी दीवानी कानूनी शिकायत।'
+        },
+        nextStep: {
+          en: 'Consolidate transaction records, communications, and written timeline for advocate appraisal',
+          kn: 'ವಕೀಲರ ಪರಿಶೀಲನೆಗಾಗಿ ವಹಿವಾಟು ದಾಖಲೆಗಳು ಮತ್ತು ಲಿಖಿತ ವಿವರಗಳನ್ನು ಕ್ರೋಢೀಕರಿಸಿ',
+          hi: 'अधिवक्ता समीक्षा के लिए लेन-देन रिकॉर्ड और लिखित घटनाक्रम को समेकित करें'
+        },
+        nextSubtext: {
+          en: 'A qualified advocate will review the factual basis to identify specific cause of action and relief.',
+          kn: 'ಅರ್ಹ ವಕೀಲರು ನಿರ್ದಿಷ್ಟ ಪರಿಹಾರವನ್ನು ಗುರುತಿಸಲು ವಾಸ್ತವಿಕ ಆಧಾರವನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ.',
+          hi: 'एक योग्य अधिवक्ता विशिष्ट कानूनी राहत की पहचान करने के लिए तथ्यों की समीक्षा करेंगे।'
+        },
+        nextActionType: 'details',
+        countdown: 'Within limitation (3 years)',
+        caption: 'General civil suits and breach of contract are subject to a 3-year limitation period from cause of action.',
+        docs: [
+          { name: 'Primary Agreement / Written Correspondence', ready: true },
+          { name: 'Proof of Financial Consideration or Incident Proof', ready: true },
+          { name: 'Written Communication / Demand Letter to Opposite Party', ready: true },
+          { name: 'Identity Proof of Complainant', ready: false }
+        ]
       }
     };
 
-    const data = models[type] || models.cheque;
+    const data = models[type] || models.civil || models.cheque;
 
-    // 1. WHAT THIS LOOKS LIKE
+    // 1. WHAT THIS LOOKS LIKE (Dynamic factual extraction overlay)
     const plainEl = document.getElementById('plainSummaryHighlight');
     if (plainEl) {
-      plainEl.textContent = (this.currentMatter && this.currentMatter.title) || data.plainHighlight[lang] || data.plainHighlight.en;
+      plainEl.textContent = (targetMatter && (targetMatter.title || targetMatter.plainLanguageSummary)) || data.plainHighlight[lang] || data.plainHighlight.en;
     }
     const sumPill = document.getElementById('matterSummaryPill');
-    if (sumPill) sumPill.textContent = (this.currentMatter && this.currentMatter.matterSummary) || data.summary;
+    if (sumPill) {
+      sumPill.textContent = (targetMatter && ((targetMatter.governingStatutes && targetMatter.governingStatutes[0]) || targetMatter.matterSummary || targetMatter.plainLanguageSummary)) || data.summary;
+    }
     const forumPill = document.getElementById('matterForumPill');
-    if (forumPill) forumPill.textContent = (this.currentMatter && (this.currentMatter.jurisdictionCourt || (this.currentMatter.jurisdictionDistrict ? `${this.currentMatter.jurisdictionDistrict}, ${this.currentMatter.jurisdictionState || 'Karnataka'}` : null))) || data.forum;
+    if (forumPill) {
+      forumPill.textContent = (targetMatter && (targetMatter.jurisdictionCourt || (targetMatter.jurisdictionDistrict ? `${targetMatter.jurisdictionDistrict}, ${targetMatter.jurisdictionState || 'Karnataka'}` : null))) || data.forum;
+    }
     const statusPill = document.getElementById('matterStatusPill');
-    if (statusPill) statusPill.textContent = (this.currentMatter && this.currentMatter.status) || 'SEEKER_CONSENTED';
+    if (statusPill) {
+      statusPill.textContent = (targetMatter && targetMatter.status) || 'SEEKER_CONSENTED';
+    }
 
-    // 2. NEXT STEP (THE LARGEST ELEMENT)
+    // 2. NEXT STEP (Dynamic action overlay)
     const nextInstructionEl = document.getElementById('nextStepInstruction');
     if (nextInstructionEl) {
-      nextInstructionEl.textContent = data.nextStep[lang] || data.nextStep.en;
+      nextInstructionEl.textContent = (targetMatter && targetMatter.nextAction && targetMatter.nextAction.step) || data.nextStep[lang] || data.nextStep.en;
     }
     const nextSubtextEl = document.getElementById('nextStepSubtext');
     if (nextSubtextEl) {
-      nextSubtextEl.textContent = data.nextSubtext[lang] || data.nextSubtext.en;
+      nextSubtextEl.textContent = (targetMatter && targetMatter.nextAction && targetMatter.nextAction.subtext) || data.nextSubtext[lang] || data.nextSubtext.en;
     }
     const nextBtn = document.getElementById('nextStepActionBtn');
     if (nextBtn) {
-      if (data.nextActionType === 'vault') {
+      const actType = (targetMatter && targetMatter.nextAction && targetMatter.nextAction.actionType) || data.nextActionType;
+      if (actType === 'vault') {
         nextBtn.textContent = lang === 'kn' ? 'ದಾಖಲೆ ವಾಲ್ಟ್‌ಗೆ ಹೋಗಿ →' : (lang === 'hi' ? 'दस्तावेज़ वॉल्ट पर जाएँ →' : 'Go to document vault →');
       } else {
         nextBtn.textContent = lang === 'kn' ? 'ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ →' : (lang === 'hi' ? 'विवरण की समीक्षा करें →' : 'Review case details →');
       }
     }
 
-    // 3. FILING DEADLINE
+    // 3. FILING DEADLINE (Dynamic limitation overlay)
     const countdownEl = document.getElementById('resultDeadlineCountdown');
-    if (countdownEl) countdownEl.textContent = data.countdown;
+    if (countdownEl) {
+      countdownEl.textContent = (targetMatter && targetMatter.limitation && targetMatter.limitation.countdown) || data.countdown;
+    }
     const captionEl = document.getElementById('resultDeadlineCaption');
-    if (captionEl) captionEl.textContent = data.caption;
+    if (captionEl) {
+      captionEl.textContent = (targetMatter && targetMatter.limitation && targetMatter.limitation.caption) || data.caption;
+    }
 
-    // Check if an exact date is provided by the application logic. DO NOT invent one.
     const exactDateEl = document.getElementById('resultExactDateDisplay');
-    if (this.currentMatter && this.currentMatter.deadlineExactDate && exactDateEl) {
-      exactDateEl.textContent = this.currentMatter.deadlineExactDate;
+    if (targetMatter && targetMatter.deadlineExactDate && exactDateEl) {
+      exactDateEl.textContent = targetMatter.deadlineExactDate;
       exactDateEl.style.display = 'block';
     } else if (exactDateEl) {
       exactDateEl.style.display = 'none';
     }
 
-    // 4. WHAT YOU MAY NEED (Objective checklist, no winning probability)
-    const readyDocsCount = data.docs.filter(d => d.ready).length;
-    const totalDocsCount = data.docs.length;
+    // 4. WHAT YOU MAY NEED (Dynamic checklist rendering)
+    const rawDocs = (targetMatter && Array.isArray(targetMatter.checklist) && targetMatter.checklist.length > 0)
+      ? targetMatter.checklist.map(d => ({ name: d.name, ready: d.ready !== false }))
+      : data.docs;
+
+    const readyDocsCount = rawDocs.filter(d => d.ready).length;
+    const totalDocsCount = rawDocs.length;
     const neededDocsCount = totalDocsCount - readyDocsCount;
 
     const readyBadge = document.getElementById('docReadyCountBadge');
@@ -1240,7 +1767,7 @@ class LegalConnectApp {
     const docListContainer = document.getElementById('neededDocumentsList');
     if (docListContainer) {
       docListContainer.innerHTML = '';
-      data.docs.forEach(d => {
+      rawDocs.forEach(d => {
         const row = document.createElement('div');
         row.className = `needed-doc-row ${d.ready ? 'ready' : 'pending'}`;
         row.innerHTML = `
@@ -1254,7 +1781,7 @@ class LegalConnectApp {
       });
     }
 
-    // Update readiness score in technical details to objective format (no winning probability!)
+    // Update readiness score in technical details
     const rBadge = document.getElementById('readinessScoreBadge');
     const readyWord = window.I18n ? window.I18n.t('docs_ready_status') : 'documents ready';
     if (rBadge) rBadge.textContent = `${readyDocsCount} of ${totalDocsCount} ${readyWord}`;
@@ -1297,7 +1824,7 @@ class LegalConnectApp {
     // Re-render CaseGraph if case map tab is selected
     if (tabId === 'tab-casemap' && window.casegraphVis) {
       setTimeout(() => {
-        window.casegraphVis.render(this.defaultCaseGraph);
+        window.casegraphVis.render(this.currentCaseGraph || (this.currentMatter ? this.buildDynamicCaseGraph(this.currentMatter) : this.defaultCaseGraph));
       }, 50);
     }
 
@@ -1312,7 +1839,7 @@ class LegalConnectApp {
 
   updateIntakeResultLanguage() {
     if (this.currentGrievanceType) {
-      this.renderIntakeResult(this.currentGrievanceType);
+      this.renderIntakeResult(this.currentGrievanceType, this.currentMatter);
     }
   }
 

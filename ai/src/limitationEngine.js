@@ -146,6 +146,42 @@ function calculateLimitation(params) {
       break;
     }
 
+    case 'MOTOR_ACCIDENT_CLAIMS': {
+      if (!coaDate) throw new Error('causeOfActionDate is required for Motor Accident Claims.');
+      // Section 166(3) MVA: 6 months from accident date
+      deadlineDate = addCalendarMonths(coaDate, 6);
+      governingArticle = 'Section 166(3), Motor Vehicles (Amendment) Act, 2019';
+      limitationPeriod = '6 months from the date of the occurrence of the vehicular accident';
+      condonationAvailable = false;
+      condonationSection = 'Statutory limitation under Section 166(3) MVA';
+      break;
+    }
+
+    case 'CRIMINAL_DEFENSE': {
+      if (!coaDate) throw new Error('causeOfActionDate is required for Cyber / Penal Grievance.');
+      // 3 years for civil recovery / damages
+      deadlineDate = addCalendarYears(coaDate, 3);
+      governingArticle = 'Article 113, Limitation Act, 1963 / Section 66 IT Act';
+      limitationPeriod = 'Immediate police report (Golden Hour 24-48 hrs); 3 years for civil recovery';
+      condonationAvailable = true;
+      condonationSection = 'Section 5, Limitation Act, 1963';
+      break;
+    }
+
+    case 'FAMILY_MATRIMONIAL': {
+      // Continuing right to maintenance / protection
+      return {
+        status: 'EXEMPT_OR_CONTINUING',
+        governingArticle: 'Section 22, Limitation Act, 1963 / Section 12 DV Act',
+        limitationPeriod: 'Continuing Cause of Action for Maintenance and Domestic Welfare',
+        causeOfActionDate: causeOfActionDate || formatDate(now),
+        deadlineDate: 'N/A (Continuing Right)',
+        daysRemaining: 99999,
+        condonationAvailable: true,
+        condonationSection: 'Section 5, Limitation Act, 1963'
+      };
+    }
+
     case 'COMMERCIAL_DISPUTE':
     case 'SUMMARY_CONTRACT_DEBT': {
       if (!coaDate) throw new Error('causeOfActionDate is required for Commercial / Contract Dispute.');

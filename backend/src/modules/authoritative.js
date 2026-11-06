@@ -433,6 +433,21 @@ async function retrieveAuthoritativeSourcesForMatter({ matterType, jurisdictionS
       sections: ['Article 54', 'Article 55', '63'],
       citations: []
     },
+    CRIMINAL_DEFENSE: {
+      acts: ['Limitation Act', 'Bharatiya Sakshya Adhiniyam'],
+      sections: ['Article 54', '63'],
+      citations: ['2020 INSC 452']
+    },
+    FAMILY_MATRIMONIAL: {
+      acts: ['Limitation Act', 'Bharatiya Sakshya Adhiniyam'],
+      sections: ['Article 54', '63'],
+      citations: []
+    },
+    MOTOR_ACCIDENT_CLAIMS: {
+      acts: ['Limitation Act', 'Bharatiya Sakshya Adhiniyam'],
+      sections: ['Article 54', '63'],
+      citations: []
+    },
     GENERAL_CIVIL: {
       acts: ['Limitation Act', 'Bharatiya Sakshya Adhiniyam'],
       sections: ['Article 54', '63'],

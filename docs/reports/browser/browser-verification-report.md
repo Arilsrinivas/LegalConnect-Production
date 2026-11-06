@@ -1,8 +1,8 @@
 # Real-Browser Verification Report (Gate BV)
 
-**Date**: 2026-10-31T18:48:13.618Z<br>
+**Date**: 2026-11-06T04:31:29.152Z<br>
 **Application**: LegalConnect (India-First Legal Operating System)<br>
-**Target URL**: `https://legalconnect.calmstacks.co.in/`<br>
+**Target URL**: `http://localhost:8085/`<br>
 **Browser Engine**: Google Chrome (C:\Program Files\Google\Chrome\Application\chrome.exe)<br>
 **Overall Gate Status**: **PASSED**
 
@@ -58,7 +58,7 @@
 
 ```
 [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o
-[ERROR] Failed to load resource: the server responded with a status of 401 ()
+[ERROR] Failed to load resource: the server responded with a status of 401 (Unauthorized)
 [WARN] API call failed for /auth/refresh: No refresh token provided in HTTP-only cookie
 ```
 

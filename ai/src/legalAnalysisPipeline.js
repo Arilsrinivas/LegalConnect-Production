@@ -159,6 +159,117 @@ function buildDocumentChecklist(matterType, structuredFacts = {}, uploadedDocume
       );
       break;
 
+    case 'CRIMINAL_DEFENSE':
+      checklist.push(
+        {
+          name: 'Bank Statement Showing Fraudulent Debit & UTR Reference',
+          purpose: 'Documentary proof of unauthorized electronic transfer and transaction identifier.',
+          status: checkStatus(['statement', 'bank', 'utr']),
+          isMandatory: true,
+          statutoryBasis: 'Section 66C/66D Information Technology Act, 2000'
+        },
+        {
+          name: 'Digital Screenshots of Phishing Link, WhatsApp/Telegram Chat & Call Records',
+          purpose: 'Preservation of digital evidence demonstrating false representation and inducement.',
+          status: checkStatus(['screenshot', 'chat', 'telegram']),
+          isMandatory: true,
+          statutoryBasis: 'Section 318 Bharatiya Nyaya Sanhita, 2023'
+        },
+        {
+          name: 'National Cyber Crime Reporting Portal Acknowledgement (1930)',
+          purpose: 'Official police portal complaint number facilitating bank account freeze.',
+          status: checkStatus(['acknowledgement', 'portal', '1930']),
+          isMandatory: true,
+          statutoryBasis: 'Ministry of Home Affairs Cyber Crime Guidelines'
+        },
+        {
+          name: 'Section 63 BSA Electronic Certificate',
+          purpose: 'Statutory electronic certificate for court admissibility of phone screenshots and digital logs.',
+          status: checkStatus(['certificate', 'bsa']),
+          isMandatory: false,
+          statutoryBasis: 'Section 63, Bharatiya Sakshya Adhiniyam, 2023'
+        }
+      );
+      break;
+
+    case 'FAMILY_MATRIMONIAL':
+      checklist.push(
+        {
+          name: 'Marriage Registration Certificate / Wedding Proof',
+          purpose: 'Conclusive evidence of solemnization of legal marriage.',
+          status: checkStatus(['marriage', 'certificate', 'wedding']),
+          isMandatory: true,
+          statutoryBasis: 'Section 8 Hindu Marriage Act, 1955'
+        },
+        {
+          name: 'Income Tax Returns (ITR) & Salary Slips of Both Parties',
+          purpose: 'Financial disclosures for determination of interim maintenance and child support.',
+          status: checkStatus(['salary', 'itr', 'income']),
+          isMandatory: true,
+          statutoryBasis: 'Supreme Court guidelines in Rajnesh v. Neha (2021 2 SCC 324)'
+        },
+        {
+          name: 'Written Chronology of Marital Incidents & Communication Records',
+          purpose: 'Documentary record of cruelty, desertion, or failure to maintain.',
+          status: checkStatus(['timeline', 'chronology', 'chat']),
+          isMandatory: false,
+          statutoryBasis: 'Section 13 Hindu Marriage Act / Section 12 DV Act'
+        }
+      );
+      break;
+
+    case 'MOTOR_ACCIDENT_CLAIMS':
+      checklist.push(
+        {
+          name: 'Police FIR, Panchanama & Detailed Accident Report (DAR)',
+          purpose: 'Police investigative records establishing vehicular accident, vehicle numbers, and spot sketch.',
+          status: checkStatus(['fir', 'dar', 'panchanama']),
+          isMandatory: true,
+          statutoryBasis: 'Section 159 Motor Vehicles Act, 1988'
+        },
+        {
+          name: 'Hospital Discharge Summary & Original Medical Treatment Bills',
+          purpose: 'Evidence of bodily injuries, hospitalization period, and out-of-pocket expenses.',
+          status: checkStatus(['discharge', 'medical', 'bill']),
+          isMandatory: true,
+          statutoryBasis: 'Section 166 Motor Vehicles Act, 1988'
+        },
+        {
+          name: 'Driving Licence, Vehicle Registration Certificate (RC) & Insurance Policy',
+          purpose: 'Documentation identifying driver, registered owner, and third-party insurance indemnifier.',
+          status: checkStatus(['insurance', 'rc', 'licence']),
+          isMandatory: true,
+          statutoryBasis: 'Section 146 Motor Vehicles Act, 1988'
+        }
+      );
+      break;
+
+    case 'SUMMARY_CONTRACT_DEBT':
+      checklist.push(
+        {
+          name: 'Promissory Note / Loan Agreement / Debt Acknowledgment',
+          purpose: 'Liquidated written instrument establishing debtor obligation and consideration.',
+          status: checkStatus(['note', 'agreement', 'loan']),
+          isMandatory: true,
+          statutoryBasis: 'Order XXXVII Rule 1 Code of Civil Procedure, 1908'
+        },
+        {
+          name: 'Bank Account Statement Showing Financial Disbursement',
+          purpose: 'Proof of actual transfer of loan funds to debtor.',
+          status: checkStatus(['statement', 'bank', 'disbursement']),
+          isMandatory: true,
+          statutoryBasis: 'Indian Evidence / BSA Admissibility'
+        },
+        {
+          name: 'Formal Written Demand Notice for Repayment with Delivery Proof',
+          purpose: 'Written notice putting debtor on notice of default and accrual of statutory interest.',
+          status: checkStatus(['notice', 'demand', 'postal']),
+          isMandatory: false,
+          statutoryBasis: 'Limitation Act, 1963'
+        }
+      );
+      break;
+
     default:
       checklist.push(
         {
@@ -317,6 +428,18 @@ function buildQuestionsForAdvocate(matterType, structuredFacts = {}) {
   } else if (matterType === 'CONSUMER_COMPLAINT') {
     questions.push('Does the pecuniary jurisdiction of the District Commission cover my claim amount under Section 34/35 CPA 2019?');
     questions.push('What specific compensation can be claimed for mental agony and deficiency in service?');
+  } else if (matterType === 'CRIMINAL_DEFENSE') {
+    questions.push('Has the Cyber Crime Police Station issued a Section 91 CrPC notice to freeze the beneficiary bank account?');
+    questions.push('What electronic certificate under Section 63 BSA 2023 is required for admitting chat screenshots?');
+  } else if (matterType === 'FAMILY_MATRIMONIAL') {
+    questions.push('What interim maintenance amount is typically awarded based on the income affidavits under Rajnesh v. Neha guidelines?');
+    questions.push('Should an application under Section 12 of the Domestic Violence Act be filed simultaneously with the divorce petition?');
+  } else if (matterType === 'MOTOR_ACCIDENT_CLAIMS') {
+    questions.push('Has the Detailed Accident Report (DAR) been submitted by the investigating officer before the Claims Tribunal?');
+    questions.push('What future loss of income multiplier applies based on the age and disability percentage under Sarla Verma guidelines?');
+  } else if (matterType === 'SUMMARY_CONTRACT_DEBT') {
+    questions.push('Does the promissory note or loan agreement satisfy the requirements of Order XXXVII CPC for summary procedure?');
+    questions.push('What court fee is payable on the liquidated recovery claim in Karnataka?');
   } else {
     questions.push('What is the most cost-effective dispute resolution forum (Pre-litigation mediation, Lok Adalat, or Civil Court)?');
     questions.push('What is the court fee applicable in Karnataka for this monetary claim?');
@@ -419,6 +542,38 @@ async function generateGroundedLegalAnalysis({
       summary: 'Merchant failure to provide defect-free goods or agreed standard of service.',
       category: 'CONSUMER_PROTECTION',
       statutorySection: 'Section 35, Consumer Protection Act, 2019'
+    });
+  } else if (matterType === 'CRIMINAL_DEFENSE') {
+    issues.push({
+      id: 'issue-cyber-fraud',
+      title: 'Electronic Cheating & Financial Cyber Fraud',
+      summary: 'Fraudulent inducement via electronic communications resulting in wrongful financial deduction.',
+      category: 'CYBER_PENAL',
+      statutorySection: 'Section 66C/66D Information Technology Act, 2000 & Section 318 BNS'
+    });
+  } else if (matterType === 'FAMILY_MATRIMONIAL') {
+    issues.push({
+      id: 'issue-matrimonial',
+      title: 'Matrimonial Relief & Statutory Maintenance Rights',
+      summary: 'Dispute regarding marital dissolution, domestic welfare, maintenance, or child custody.',
+      category: 'FAMILY_MATRIMONIAL',
+      statutorySection: 'Section 13 Hindu Marriage Act, 1955 / Section 12 DV Act'
+    });
+  } else if (matterType === 'MOTOR_ACCIDENT_CLAIMS') {
+    issues.push({
+      id: 'issue-motor-accident',
+      title: 'Motor Accident Compensation & Third-Party Insurance Liability',
+      summary: 'Actionable negligence causing bodily injury or property damage with compensation claim under Motor Vehicles Act.',
+      category: 'MOTOR_ACCIDENT',
+      statutorySection: 'Section 166 Motor Vehicles Act, 1988'
+    });
+  } else if (matterType === 'SUMMARY_CONTRACT_DEBT') {
+    issues.push({
+      id: 'issue-summary-debt',
+      title: 'Summary Recovery of Liquidated Debt Obligation',
+      summary: 'Default in repayment of liquidated financial debt arising on written contract or promissory note.',
+      category: 'SUMMARY_DEBT',
+      statutorySection: 'Order XXXVII Rule 1 & 2 Code of Civil Procedure, 1908'
     });
   } else {
     issues.push({

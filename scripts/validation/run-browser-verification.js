@@ -23,6 +23,22 @@ const EVIDENCE_DIR = path.join(__dirname, '..', '..', 'docs', 'reports', 'browse
 const REPORT_JSON = path.join(__dirname, '..', '..', 'docs', 'reports', 'browser', 'browser-verification-report.json');
 const REPORT_MD = path.join(__dirname, '..', '..', 'docs', 'reports', 'browser', 'browser-verification-report.md');
 
+async function safeScreenshot(page, filePath, opts = {}) {
+  const screenshotOpts = Object.assign({ path: filePath }, opts);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      if (fs.existsSync(filePath)) {
+        try { fs.unlinkSync(filePath); } catch (e) {}
+      }
+      await page.screenshot(screenshotOpts);
+      return;
+    } catch (err) {
+      if (attempt === 3) throw err;
+      await new Promise(r => setTimeout(r, 300 * attempt));
+    }
+  }
+}
+
 async function main() {
   console.log('================================================================');
   console.log(' LEGALCONNECT GATE BV: REAL-BROWSER VERIFICATION HARNESS');
@@ -118,7 +134,7 @@ async function main() {
     console.log(`  Page Title: "${title}"`);
 
     const fileFlow1 = 'legalconnect-flow001-desktop-landing.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow1), fullPage: false });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow1), { fullPage: false });
     console.log(`  [EVIDENCE SAVED]: ${fileFlow1}`);
     verificationFlows.push({
       flowId: 'flow-001',
@@ -140,7 +156,7 @@ async function main() {
     console.log(`  Kannada Tagline Text: "${kannadaTagline}"`);
 
     const fileFlow2 = 'legalconnect-flow002-desktop-kannada.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow2) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow2));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow2}`);
     verificationFlows.push({
       flowId: 'flow-002',
@@ -162,7 +178,7 @@ async function main() {
     console.log(`  Hindi Tagline Text: "${hindiTagline}"`);
 
     const fileFlow3 = 'legalconnect-flow003-desktop-hindi.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow3) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow3));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow3}`);
     verificationFlows.push({
       flowId: 'flow-003',
@@ -195,7 +211,7 @@ async function main() {
     console.log(`  Intake Result Displayed: ${intakeResultVisible} | Formulated Claim: "${claimSummary.trim()}"`);
 
     const fileFlow4 = 'legalconnect-flow004-desktop-intake-results.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow4) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow4));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow4}`);
     verificationFlows.push({
       flowId: 'flow-004',
@@ -213,7 +229,7 @@ async function main() {
     console.log(`  Evidentiary Gap Alert: "${gapAlertText.trim()}"`);
 
     const fileFlow5 = 'legalconnect-flow005-desktop-casegraph.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow5) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow5));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow5}`);
     verificationFlows.push({
       flowId: 'flow-005',
@@ -237,7 +253,7 @@ async function main() {
     console.log(`  BSA Certificate Modal Active: ${certModalActive} | Document: "${certDocName}"`);
 
     const fileFlow6 = 'legalconnect-flow006-desktop-bsa63-modal.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow6) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow6));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow6}`);
     verificationFlows.push({
       flowId: 'flow-006',
@@ -268,7 +284,7 @@ async function main() {
     console.log(`  Payment Modal Active: ${paymentModalActive} | Itemized Total: "${paymentTotal}"`);
 
     const fileFlow7 = 'legalconnect-flow007-desktop-upi-techfee.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow7) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow7));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow7}`);
     verificationFlows.push({
       flowId: 'flow-007',
@@ -300,7 +316,7 @@ async function main() {
     console.log(`  Case Solver Dossier Generated & Displayed: ${solverResultsVisible}`);
 
     const fileFlow8 = 'legalconnect-flow008-desktop-casesolver.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow8) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow8));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow8}`);
     verificationFlows.push({
       flowId: 'flow-008',
@@ -321,7 +337,7 @@ async function main() {
 
     const smePanelActive = await page.$eval('#view-sme', el => el.classList.contains('active'));
     const fileFlow9 = 'legalconnect-flow009-desktop-sme.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow9) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow9));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow9}`);
     verificationFlows.push({
       flowId: 'flow-009',
@@ -344,7 +360,7 @@ async function main() {
     console.log(`  Audit Ledger Verified Sequence Records: ${auditRowsCount}`);
 
     const fileFlow10 = 'legalconnect-flow010-desktop-admin-audit.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow10) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow10));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow10}`);
     verificationFlows.push({
       flowId: 'flow-010',
@@ -384,7 +400,7 @@ async function main() {
 
     console.log(`  Directory Cards Rendered: ${dirAudit.cardCount} | 0 Stars: ${dirAudit.zeroStars} | 0 Reviews: ${dirAudit.zeroReviews} | BCI Banner: ${dirAudit.hasBciBanner}`);
     const fileFlow13 = 'legalconnect-flow013-advocate-directory.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow13) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow13));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow13}`);
     verificationFlows.push({
       flowId: 'flow-013',
@@ -408,7 +424,7 @@ async function main() {
     console.log(`  Advocate Onboarding Modal Active: ${advModalActive} | Title: "${advModalTitle}"`);
 
     const fileFlow14 = 'legalconnect-flow014-advocate-onboarding.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow14) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow14));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow14}`);
     verificationFlows.push({
       flowId: 'flow-014',
@@ -433,7 +449,7 @@ async function main() {
     console.log(`  Tablet Horizontal Scroll Overflow: ${tabletOverflow} (Expected: false)`);
 
     const fileFlow11 = 'legalconnect-flow011-tablet-overview.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow11) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow11));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow11}`);
     verificationFlows.push({
       flowId: 'flow-011',
@@ -454,7 +470,7 @@ async function main() {
     console.log(`  Mobile Horizontal Scroll Overflow: ${mobileOverflow} (Expected: false)`);
 
     const fileFlow12 = 'legalconnect-flow012-mobile-responsive.png';
-    await page.screenshot({ path: path.join(EVIDENCE_DIR, fileFlow12) });
+    await safeScreenshot(page, path.join(EVIDENCE_DIR, fileFlow12));
     console.log(`  [EVIDENCE SAVED]: ${fileFlow12}`);
     verificationFlows.push({
       flowId: 'flow-012',
