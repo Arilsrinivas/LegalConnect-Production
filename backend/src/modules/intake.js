@@ -466,7 +466,10 @@ async function handleIntakeProcess(req, res) {
       recommendedCourts: parsed.recommendedCourts,
       structuredFacts,
       clarifyingQuestions,
-      confidence: structuredFacts.confidence
+      confidence: structuredFacts.confidence,
+      checklist: parsed.checklist || [],
+      nextAction: parsed.nextAction || null,
+      limitation: parsed.limitation || null
     });
   } catch (err) {
     return res.status(500).json({ code: 'INTAKE_PROCESSING_FAILED', message: err.message });
