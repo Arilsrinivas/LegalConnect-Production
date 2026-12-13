@@ -12,6 +12,9 @@ const config = require('../config');
 const { getDatabase } = require('../db');
 const { recordAuditEvent } = require('../audit');
 const storageService = require('../storage');
+const { parseDocumentBuffer } = require('../services/documentParser');
+const { encryptField } = require('../security/encryption');
+const { indexEvidenceDocumentChunks } = require('./ragIndex');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -180,6 +183,41 @@ async function uploadEvidenceDocument(req, res) {
         `UPDATE evidence_requests SET status = 'FULFILLED', fulfilled_document_id = $1 WHERE id = $2 AND matter_id = $3;`,
         [doc.id, requestId, matterId]
       );
+    }
+
+    // 4b. Parse document text, encrypt at rest, and index into tenant-isolated RAG chunks
+    let parseSummary = { ocrStatus: 'PENDING', charCount: 0, indexedChunks: 0 };
+    try {
+      const parsed = parseDocumentBuffer(fileBuffer, req.file.mimetype, req.file.originalname);
+      const encryptedText = encryptField(parsed.text || '');
+      await db.query(
+        `INSERT INTO evidence_parsed_texts
+         (document_id, matter_id, extraction_method, ocr_status, page_count, extracted_text_encrypted, text_sha256, char_count)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (document_id) DO UPDATE SET
+           extraction_method = EXCLUDED.extraction_method,
+           ocr_status = EXCLUDED.ocr_status,
+           page_count = EXCLUDED.page_count,
+           extracted_text_encrypted = EXCLUDED.extracted_text_encrypted,
+           text_sha256 = EXCLUDED.text_sha256,
+           char_count = EXCLUDED.char_count,
+           extracted_at = CURRENT_TIMESTAMP;`,
+        [doc.id, matterId, parsed.extractionMethod, parsed.ocrStatus, parsed.pageCount, encryptedText, parsed.textSha256, parsed.charCount]
+      );
+      let indexedChunks = 0;
+      if (parsed.text && parsed.text.length > 0) {
+        indexedChunks = await indexEvidenceDocumentChunks({
+          db,
+          documentId: doc.id,
+          matterId,
+          fileName: doc.fileName,
+          category: normCategory,
+          extractedText: parsed.text
+        });
+      }
+      parseSummary = { ocrStatus: parsed.ocrStatus, charCount: parsed.charCount, indexedChunks };
+    } catch (parseErr) {
+      console.warn('[EVIDENCE RAG INDEX WARN] Non-blocking parse/index error:', parseErr.message);
     }
 
     // 5. Append-only Audit Ledger entry: DOCUMENT_UPLOADED
@@ -642,6 +680,14 @@ async function deleteEvidenceDocument(req, res) {
 
     await db.query(
       'UPDATE evidence_documents SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP WHERE id = $1',
+      [documentId]
+    );
+    await db.query(
+      `DELETE FROM legal_document_chunks WHERE source_table = 'evidence_documents' AND source_record_id = $1`,
+      [String(documentId)]
+    );
+    await db.query(
+      'DELETE FROM evidence_parsed_texts WHERE document_id = $1',
       [documentId]
     );
 

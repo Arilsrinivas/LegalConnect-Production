@@ -193,7 +193,110 @@ class CaseSolverUI {
       </div>
     `;
 
+    // Interactive Hybrid RAG Legal Assistant & Evidence Q&A
+    const activeMatterId = window.app ? window.app.currentMatterId : null;
+    if (activeMatterId && !String(activeMatterId).startsWith('PREVIEW')) {
+      html += `
+        <div id="ragAssistantSection" style="margin-top: 20px; padding: 16px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <strong style="font-size: 14px; color: #0B192C;">Ask Hybrid RAG Legal Assistant (Statutes &amp; Vault Evidence)</strong>
+            <span class="badge badge-navy">BM25 + Vector RRF</span>
+          </div>
+          <div id="ragConversationLog" style="max-height: 260px; overflow-y: auto; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
+            <div style="color: #64748B;">Ask any legal question about your case, statutory timelines, BNS/IPC concordance, or uploaded Evidence Vault documents.</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input id="ragQuestionInput" type="text" placeholder="e.g., What does Section 138 or my uploaded evidence say?" style="flex: 1; min-width: 200px; padding: 9px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px;" />
+            <button id="ragAskBtn" type="button" class="btn btn-primary" style="padding: 9px 16px; font-size: 13px;">Ask Grounded AI</button>
+          </div>
+        </div>
+      `;
+    }
+
     resultsCard.innerHTML = html;
+
+    if (activeMatterId && !String(activeMatterId).startsWith('PREVIEW')) {
+      const askBtn = document.getElementById('ragAskBtn');
+      const inputEl = document.getElementById('ragQuestionInput');
+      if (askBtn && inputEl) {
+        askBtn.addEventListener('click', () => this.askAssistant(activeMatterId));
+        inputEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this.askAssistant(activeMatterId);
+          }
+        });
+        this.loadConversationHistory(activeMatterId);
+      }
+    }
+  }
+
+  escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  renderConversationTurns(turns = []) {
+    const logEl = document.getElementById('ragConversationLog');
+    if (!logEl || !Array.isArray(turns) || turns.length === 0) return;
+
+    logEl.innerHTML = turns.map(t => {
+      const isUser = t.role === 'USER';
+      const bg = isUser ? '#EFF6FF' : '#F8FAFC';
+      const border = isUser ? '#BFDBFE' : '#E2E8F0';
+      const label = isUser ? 'You' : `Grounded RAG Assistant (${t.temporalRegime || 'MODERN_2023'})`;
+      const conf = !isUser && t.retrievalConfidence ? ` • Confidence: ${(Number(t.retrievalConfidence) * 100).toFixed(0)}%` : '';
+      return `
+        <div style="padding: 10px 12px; background: ${bg}; border: 1px solid ${border}; border-radius: 6px;">
+          <div style="font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 4px;">${this.escapeHtml(label)}${this.escapeHtml(conf)}</div>
+          <div style="color: #0F172A; white-space: pre-wrap; line-height: 1.5;">${this.escapeHtml(t.messageText)}</div>
+        </div>
+      `;
+    }).join('');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  async loadConversationHistory(matterId) {
+    if (!window.api || !window.api.currentUser) return;
+    try {
+      const res = await window.api.getRagHistory(matterId);
+      if (res && Array.isArray(res.turns) && res.turns.length > 0) {
+        this.renderConversationTurns(res.turns);
+      }
+    } catch (err) {
+      // Non-blocking
+    }
+  }
+
+  async askAssistant(matterId) {
+    const inputEl = document.getElementById('ragQuestionInput');
+    const askBtn = document.getElementById('ragAskBtn');
+    if (!inputEl || !window.api || !window.api.currentUser) return;
+    const question = inputEl.value.trim();
+    if (!question) return;
+
+    if (askBtn) {
+      askBtn.disabled = true;
+      askBtn.textContent = 'Retrieving...';
+    }
+    try {
+      await window.api.askRagAssistant(matterId, question);
+      inputEl.value = '';
+      await this.loadConversationHistory(matterId);
+    } catch (err) {
+      if (window.app) {
+        window.app.showToast('Assistant query failed: ' + (err.message || 'Please try again.'));
+      }
+    } finally {
+      if (askBtn) {
+        askBtn.disabled = false;
+        askBtn.textContent = 'Ask Grounded AI';
+      }
+    }
   }
 
   async runAnalysis() {

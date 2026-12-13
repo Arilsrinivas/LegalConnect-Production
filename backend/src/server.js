@@ -42,6 +42,8 @@ const notifications = require('./modules/notifications');
 const payments = require('./modules/payments');
 const cnr = require('./modules/cnr');
 const admin = require('./modules/admin');
+const conversation = require('./modules/conversation');
+const { createApiRateLimiter } = require('./middleware/rateLimiter');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -106,6 +108,12 @@ function requireAuthRateLimit(req, res, next) {
   }
   next();
 }
+
+const intakeRagRateLimiter = createApiRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 120,
+  name: 'intake-rag-api'
+});
 
 
 // 1. SYSTEM READINESS & HEALTH
@@ -543,7 +551,7 @@ app.get(['/auth/me', '/v1/auth/me'], authenticate, (req, res) => {
 
 
 // 3. MULTILINGUAL INTAKE & DPDP CONSENT
-app.post(['/intake/process', '/v1/intake/process'], intake.handleIntakeProcess);
+app.post(['/intake/process', '/v1/intake/process'], intakeRagRateLimiter, intake.handleIntakeProcess);
 app.post(['/consent', '/v1/consent'], authenticate, intake.handleRecordConsent);
 app.get(['/consent/rights', '/v1/consent/rights'], authenticate, intake.handleDataPrincipalSummary);
 
@@ -606,6 +614,11 @@ app.post(['/matters/:id/solver/analyze', '/v1/matters/:id/solver/analyze'], auth
 app.get(['/matters/:id/solver/dossier', '/v1/matters/:id/solver/dossier'], authenticate, authorizeMatterAccess, casesolver.getCaseDossier);
 app.post(['/matters/:id/solver/dossier/review', '/v1/matters/:id/solver/dossier/review'], authenticate, authorizeMatterAccess, casesolver.reviewCaseSolverDossier);
 app.get(['/matters/:id/solver/reviews', '/v1/matters/:id/solver/reviews'], authenticate, authorizeMatterAccess, casesolver.getMatterSolverReviews);
+
+// 8b. HYBRID RAG LEGAL ASSISTANT & CONVERSATION MEMORY
+app.post(['/matters/:id/assistant/ask', '/v1/matters/:id/assistant/ask'], authenticate, authorizeMatterAccess, intakeRagRateLimiter, conversation.askMatterAssistant);
+app.get(['/matters/:id/assistant/history', '/v1/matters/:id/assistant/history'], authenticate, authorizeMatterAccess, conversation.getMatterConversationHistory);
+app.post(['/rag/search', '/v1/rag/search'], intakeRagRateLimiter, conversation.searchAuthoritativeRag);
 
 // 9. AUTHORITATIVE KNOWLEDGE ENGINE & CITATIONS
 app.get(['/statutes', '/v1/statutes'], authoritative.listStatutes);
@@ -676,7 +689,7 @@ const API_PREFIXES = [
   '/v1', '/auth', '/matters', '/intake', '/advocates', '/admin',
   '/billing', '/evidence', '/documents', '/health', '/ready', '/statutes',
   '/citations', '/appointments', '/notifications', '/payments',
-  '/authoritative', '/consent', '/privacy'
+  '/authoritative', '/consent', '/privacy', '/rag'
 ];
 
 if (resolvedFrontendDir) {
