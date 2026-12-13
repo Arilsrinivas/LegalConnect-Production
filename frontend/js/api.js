@@ -559,6 +559,24 @@ class LegalConnectAPI {
     });
   }
 
+  async askRagAssistant(matterId, question, incidentDate = null) {
+    return this.request(`/matters/${matterId}/assistant/ask`, {
+      method: 'POST',
+      body: JSON.stringify({ question, incidentDate })
+    });
+  }
+
+  async getRagHistory(matterId) {
+    return this.request(`/matters/${matterId}/assistant/history`);
+  }
+
+  async searchRagCorpus(query, incidentDate = null, topK = 6) {
+    return this.request('/rag/search', {
+      method: 'POST',
+      body: JSON.stringify({ query, incidentDate, topK })
+    });
+  }
+
   async getSolverReviews(matterId) {
     return this.request(`/matters/${matterId}/solver/reviews`);
   }

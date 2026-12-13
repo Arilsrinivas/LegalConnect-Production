@@ -258,6 +258,229 @@ const CONCORDANCE_REGISTRY = [
     modernSection: '119',
     modernTitle: 'Presumption as to absence of consent in certain prosecutions',
     category: 'EVIDENTIARY_PRESUMPTIONS'
+  },
+  // Additional IPC <-> BNS Core Offences
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '302',
+    colonialTitle: 'Punishment for murder',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '103(1)',
+    modernTitle: 'Punishment for murder',
+    category: 'OFFENCES_AGAINST_BODY'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '304',
+    colonialTitle: 'Punishment for culpable homicide not amounting to murder',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '105',
+    modernTitle: 'Punishment for culpable homicide not amounting to murder',
+    category: 'OFFENCES_AGAINST_BODY'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '304A',
+    colonialTitle: 'Causing death by negligence',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '106(1)',
+    modernTitle: 'Causing death by negligence',
+    category: 'OFFENCES_AGAINST_BODY'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '323',
+    colonialTitle: 'Punishment for voluntarily causing hurt',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '115(2)',
+    modernTitle: 'Punishment for voluntarily causing hurt',
+    category: 'OFFENCES_AGAINST_BODY'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '354',
+    colonialTitle: 'Assault or criminal force to woman with intent to outrage her modesty',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '74',
+    modernTitle: 'Assault or use of criminal force to woman with intent to outrage her modesty',
+    category: 'OFFENCES_AGAINST_WOMEN'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '379',
+    colonialTitle: 'Punishment for theft',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '303(2)',
+    modernTitle: 'Punishment for theft',
+    category: 'PROPERTY_OFFENCES'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '384',
+    colonialTitle: 'Punishment for extortion',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '308(2)',
+    modernTitle: 'Punishment for extortion',
+    category: 'PROPERTY_OFFENCES'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '498A',
+    colonialTitle: 'Husband or relative of husband of a woman subjecting her to cruelty',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '85',
+    modernTitle: 'Husband or relative of husband of a woman subjecting her to cruelty',
+    category: 'MATRIMONIAL_OFFENCES'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '499',
+    colonialTitle: 'Defamation',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '356(1)',
+    modernTitle: 'Defamation',
+    category: 'DEFAMATION'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '506',
+    colonialTitle: 'Punishment for criminal intimidation',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '351(2)',
+    modernTitle: 'Punishment for criminal intimidation',
+    category: 'CRIMINAL_INTIMIDATION'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '34',
+    colonialTitle: 'Acts done by several persons in furtherance of common intention',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '3(5)',
+    modernTitle: 'Acts done by several persons in furtherance of common intention',
+    category: 'GENERAL_LIABILITY'
+  },
+  {
+    colonialAct: 'Indian Penal Code',
+    colonialYear: 1860,
+    colonialSection: '120B',
+    colonialTitle: 'Punishment of criminal conspiracy',
+    modernAct: 'Bharatiya Nyaya Sanhita',
+    modernYear: 2023,
+    modernSection: '61(2)',
+    modernTitle: 'Criminal conspiracy',
+    category: 'CONSPIRACY'
+  },
+  // Additional CrPC <-> BNSS Procedural Provisions
+  {
+    colonialAct: 'Code of Criminal Procedure',
+    colonialYear: 1973,
+    colonialSection: '154',
+    colonialTitle: 'Information in cognizable cases (FIR)',
+    modernAct: 'Bharatiya Nagarik Suraksha Sanhita',
+    modernYear: 2023,
+    modernSection: '173',
+    modernTitle: 'Information in cognizable cases (Zero FIR & e-FIR)',
+    category: 'FIR_INVESTIGATION'
+  },
+  {
+    colonialAct: 'Code of Criminal Procedure',
+    colonialYear: 1973,
+    colonialSection: '156(3)',
+    colonialTitle: 'Magistrate power to order investigation',
+    modernAct: 'Bharatiya Nagarik Suraksha Sanhita',
+    modernYear: 2023,
+    modernSection: '175(3)',
+    modernTitle: 'Magistrate power to order investigation',
+    category: 'FIR_INVESTIGATION'
+  },
+  {
+    colonialAct: 'Code of Criminal Procedure',
+    colonialYear: 1973,
+    colonialSection: '41A',
+    colonialTitle: 'Notice of appearance before police officer',
+    modernAct: 'Bharatiya Nagarik Suraksha Sanhita',
+    modernYear: 2023,
+    modernSection: '35(3)',
+    modernTitle: 'Notice of appearance before police officer',
+    category: 'ARREST_SAFEGUARDS'
+  },
+  {
+    colonialAct: 'Code of Criminal Procedure',
+    colonialYear: 1973,
+    colonialSection: '91',
+    colonialTitle: 'Summons to produce document or other thing',
+    modernAct: 'Bharatiya Nagarik Suraksha Sanhita',
+    modernYear: 2023,
+    modernSection: '94',
+    modernTitle: 'Summons to produce document or other thing',
+    category: 'INVESTIGATION_SUMMONS'
+  },
+  {
+    colonialAct: 'Code of Criminal Procedure',
+    colonialYear: 1973,
+    colonialSection: '125',
+    colonialTitle: 'Order for maintenance of wives, children and parents',
+    modernAct: 'Bharatiya Nagarik Suraksha Sanhita',
+    modernYear: 2023,
+    modernSection: '144',
+    modernTitle: 'Order for maintenance of wives, children and parents',
+    category: 'MAINTENANCE'
+  },
+  {
+    colonialAct: 'Code of Criminal Procedure',
+    colonialYear: 1973,
+    colonialSection: '482',
+    colonialTitle: 'Saving of inherent powers of High Court (Quashing)',
+    modernAct: 'Bharatiya Nagarik Suraksha Sanhita',
+    modernYear: 2023,
+    modernSection: '528',
+    modernTitle: 'Saving of inherent powers of High Court',
+    category: 'HIGH_COURT_INHERENT_POWERS'
+  },
+  // Additional IEA <-> BSA Provisions
+  {
+    colonialAct: 'Indian Evidence Act',
+    colonialYear: 1872,
+    colonialSection: '32',
+    colonialTitle: 'Cases in which statement of relevant fact by person who is dead or cannot be found is relevant',
+    modernAct: 'Bharatiya Sakshya Adhiniyam',
+    modernYear: 2023,
+    modernSection: '26',
+    modernTitle: 'Cases in which statement of relevant fact by person who is dead or cannot be found is relevant',
+    category: 'DYING_DECLARATION'
+  },
+  {
+    colonialAct: 'Indian Evidence Act',
+    colonialYear: 1872,
+    colonialSection: '101',
+    colonialTitle: 'Burden of proof',
+    modernAct: 'Bharatiya Sakshya Adhiniyam',
+    modernYear: 2023,
+    modernSection: '104',
+    modernTitle: 'Burden of proof',
+    category: 'BURDEN_OF_PROOF'
   }
 ];
 
@@ -281,20 +504,27 @@ function normalizeSection(sec) {
 function findConcordance(actName, sectionNumber) {
   const normAct = normalizeActName(actName);
   const normSec = normalizeSection(sectionNumber);
+  const baseSec = normSec.split('(')[0];
 
-  return CONCORDANCE_REGISTRY.find(item => {
+  const matchEntry = (exactOnly) => CONCORDANCE_REGISTRY.find(item => {
     const isColonialMatch = (normAct === 'IPC' && item.colonialAct === 'Indian Penal Code') ||
       (normAct === 'CrPC' && item.colonialAct === 'Code of Criminal Procedure') ||
       (normAct === 'IEA' && item.colonialAct === 'Indian Evidence Act');
-    if (isColonialMatch && item.colonialSection === normSec) return true;
+    if (isColonialMatch) {
+      if (exactOnly ? item.colonialSection === normSec : item.colonialSection.split('(')[0] === baseSec) return true;
+    }
 
     const isModernMatch = (normAct === 'BNS' && item.modernAct === 'Bharatiya Nyaya Sanhita') ||
       (normAct === 'BNSS' && item.modernAct === 'Bharatiya Nagarik Suraksha Sanhita') ||
       (normAct === 'BSA' && item.modernAct === 'Bharatiya Sakshya Adhiniyam');
-    if (isModernMatch && item.modernSection === normSec) return true;
+    if (isModernMatch) {
+      if (exactOnly ? item.modernSection === normSec : item.modernSection.split('(')[0] === baseSec) return true;
+    }
 
     return false;
-  }) || null;
+  });
+
+  return matchEntry(true) || matchEntry(false) || null;
 }
 
 /**
@@ -350,11 +580,62 @@ function routeByIncidentDate(incidentDate, actName, sectionNumber) {
   };
 }
 
+/**
+ * Automated Ex Post Facto Temporal Corpus Router for Hybrid RAG Retrieval.
+ * Detects colonial/modern section references in natural language queries and
+ * enforces Article 20(1) Constitution of India temporal routing.
+ */
+function routeTemporalCorpus(queryText = '', incidentDate = null) {
+  const effectiveDate = incidentDate ? new Date(incidentDate) : new Date();
+  const isValidDate = !isNaN(effectiveDate.getTime());
+  const isPostJuly2024 = isValidDate ? effectiveDate >= new Date(EFFECTIVE_CUTOFF_DATE) : true;
+  const regime = isPostJuly2024 ? 'MODERN_2023_BNS_BNSS_BSA' : 'COLONIAL_1860_1973_1872';
+
+  const expandedTerms = [];
+  const concordanceNotes = [];
+  const lower = String(queryText || '').toLowerCase();
+
+  // Detect explicit act+section patterns like "IPC 420", "Section 420 IPC", "BNS 318", "CrPC 482", "65B IEA"
+  const secMatch = lower.match(/\b(?:section|sec\.?|s\.?)?\s*(\d+[a-z]?(?:\(\d+\))?)\s*(?:of\s+)?(ipc|bns|crpc|bnss|iea|bsa|indian penal code|bharatiya nyaya sanhita|code of criminal procedure|bharatiya nagarik suraksha sanhita|indian evidence act|bharatiya sakshya adhiniyam)\b/i)
+    || lower.match(/\b(ipc|bns|crpc|bnss|iea|bsa)\s*(?:section|sec\.?|s\.?)?\s*(\d+[a-z]?(?:\(\d+\))?)\b/i);
+
+  if (secMatch) {
+    const rawA = secMatch[1];
+    const rawB = secMatch[2];
+    const isActFirst = /^(ipc|bns|crpc|bnss|iea|bsa)/i.test(rawA);
+    const act = isActFirst ? rawA : rawB;
+    const sec = isActFirst ? rawB : rawA;
+    const entry = findConcordance(act, sec);
+    if (entry) {
+      if (isPostJuly2024) {
+        expandedTerms.push(entry.modernAct, entry.modernSection, entry.modernTitle);
+        concordanceNotes.push(
+          `Post-July 1, 2024 regime: ${entry.colonialAct} Sec ${entry.colonialSection} maps to ${entry.modernAct} Sec ${entry.modernSection} (${entry.modernTitle}).`
+        );
+      } else {
+        expandedTerms.push(entry.colonialAct, entry.colonialSection, entry.colonialTitle);
+        concordanceNotes.push(
+          `Pre-July 1, 2024 regime (Art. 20(1)): ${entry.colonialAct} Sec ${entry.colonialSection} (${entry.colonialTitle}) governs; modern equivalent is ${entry.modernAct} Sec ${entry.modernSection}.`
+        );
+      }
+    }
+  }
+
+  return {
+    regime,
+    isPostJuly2024,
+    cutoffDate: EFFECTIVE_CUTOFF_DATE,
+    expandedTerms,
+    concordanceNotes
+  };
+}
+
 module.exports = {
   EFFECTIVE_CUTOFF_DATE,
   CONCORDANCE_REGISTRY,
   findConcordance,
   routeByIncidentDate,
+  routeTemporalCorpus,
   normalizeActName,
   normalizeSection
 };
