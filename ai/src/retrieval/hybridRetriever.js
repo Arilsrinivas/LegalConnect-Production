@@ -160,7 +160,7 @@ function hybridRetrieve({
   const queryVec = computeSemanticVector(augmentedQuery);
 
   // Filter repealed/overruled chunks unless explicitly permitted
-  const eligible = chunks.filter(c => includeRepealed || !c.isRepealed);
+  const eligible = chunks.filter(c => includeRepealed || !(c.isRepealed || c.is_repealed));
   if (eligible.length === 0) {
     return { results: [], retrievalConfidence: 0, latencyMs: Date.now() - startMs };
   }
