@@ -10,7 +10,8 @@
           "ai/**",
           "contracts/**",
           "frontend/**",
-          "database/**"
+          "database/**",
+          "node_modules/@electric-sql/pglite/dist/**"
         ]
       }
     }
