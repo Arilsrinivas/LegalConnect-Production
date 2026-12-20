@@ -14,7 +14,7 @@ let globalDb = null;
 async function getDatabase() {
   if (globalDb) return globalDb;
 
-  if (config.isProduction && !config.DATABASE_URL) {
+  if (config.isProduction && !config.DATABASE_URL && !process.env.VERCEL) {
     throw new Error(
       'FATAL: In production environment, remote PostgreSQL connection string (DATABASE_URL) is strictly mandatory. Accidental PGlite embedded database fallback is disabled.'
     );

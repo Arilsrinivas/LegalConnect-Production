@@ -181,7 +181,7 @@ module.exports = {
   DATABASE_URL: (process.env.NODE_ENV === 'test' && process.env.TEST_DATABASE_URL)
     ? process.env.TEST_DATABASE_URL
     : (process.env.DATABASE_URL || null),
-  PG_DATA_DIR: process.env.PG_DATA_DIR || path.join(__dirname, '..', '..', '.data', 'postgres'),
+  PG_DATA_DIR: process.env.PG_DATA_DIR || (process.env.VERCEL ? '/tmp/legalconnect/postgres' : path.join(__dirname, '..', '..', '.data', 'postgres')),
   
   // Security & Authentication
   JWT_SECRET: process.env.JWT_SECRET || DEFAULT_DEV_JWT_SECRET,
@@ -189,7 +189,7 @@ module.exports = {
   ENCRYPTION_KEY_SECRET: process.env.ENCRYPTION_KEY_SECRET || 'dev-master-encryption-key-32chars-minimum-sec',
   
   // Object Storage
-  STORAGE_DRIVER: (process.env.STORAGE_DRIVER || (isProduction ? 's3' : 'local')).toLowerCase(),
+  STORAGE_DRIVER: (process.env.STORAGE_DRIVER || ((isProduction && !process.env.VERCEL) ? 's3' : 'local')).toLowerCase(),
   S3_BUCKET: process.env.S3_BUCKET || 'legalconnect-vault-prod',
   S3_REGION: process.env.S3_REGION || 'ap-south-1',
   S3_ENDPOINT: process.env.S3_ENDPOINT || null,
@@ -198,8 +198,8 @@ module.exports = {
   S3_ACCESS_KEY: process.env.S3_ACCESS_KEY || process.env.S3_ACCESS_KEY_ID || null,
   S3_SECRET_KEY: process.env.S3_SECRET_KEY || process.env.S3_SECRET_ACCESS_KEY || null,
   MAX_UPLOAD_SIZE_BYTES: parseInt(process.env.MAX_UPLOAD_SIZE_BYTES || '26214400', 10), // 25 MB
-  UPLOAD_DIR: path.join(__dirname, '..', 'uploads'),
-  STORAGE_DIR: path.join(__dirname, '..', 'storage'),
+  UPLOAD_DIR: process.env.VERCEL ? '/tmp/legalconnect/uploads' : path.join(__dirname, '..', 'uploads'),
+  STORAGE_DIR: process.env.STORAGE_DIR || (process.env.VERCEL ? '/tmp/legalconnect/storage' : path.join(__dirname, '..', 'storage')),
   
   // Payments (Razorpay)
   PAYMENT_MODE: (process.env.PAYMENT_MODE || 'sandbox').toLowerCase(),
