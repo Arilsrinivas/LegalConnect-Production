@@ -133,8 +133,8 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 const isProduction = NODE_ENV === 'production';
 const isStaging = NODE_ENV === 'staging';
 
-// Execute immediate validation gates
-if (isProduction) {
+// Execute immediate validation gates (EC2/Docker production enforces strict RDS + S3; Vercel uses serverless /tmp or configured DATABASE_URL)
+if (isProduction && !process.env.VERCEL) {
   const result = validateProductionConfig(process.env);
   if (!result.isValid) {
     const errorBanner = [
